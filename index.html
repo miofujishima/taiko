@@ -29,6 +29,11 @@ html,body{background:var(--ink);color:var(--paper);
   -webkit-text-size-adjust:100%;overscroll-behavior:none}
 body{padding:0 0 96px}
 button,select,input{font-family:inherit;color:inherit}
+/* 入力欄はブラウザ既定だと白地になり、淡い文字が消えるので地を暗くしておく */
+input[type=text],input[type=number]{
+  background:var(--ink2);color:var(--paper);
+  border:1px solid var(--line);border-radius:var(--r)}
+input::placeholder{color:var(--muted);opacity:1}
 button{cursor:pointer;border:none;background:none}
 :focus-visible{outline:2px solid var(--beam);outline-offset:2px}
 
@@ -85,6 +90,12 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 select{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
   padding:6px 8px;font-size:12.5px}
+/* 開いたときの一覧は OS 側が白地で描くので、文字はワイン色にして読めるようにする */
+select option,select optgroup,datalist option{
+  background-color:#FBF7F1;color:#6E1B2A;font-weight:500}
+select option:checked,select option:hover{
+  background-color:#6E1B2A;color:#FBF7F1}
+select option:disabled{color:#A9808A}
 label.f{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
 
 /* ---------- score grid ---------- */
@@ -157,6 +168,11 @@ body.nosync .bsync{display:none}
 .caret{width:24px;height:24px;border-radius:4px;color:var(--muted);font-size:12px;
   display:grid;place-items:center;flex:none}
 .caret:hover{background:var(--line);color:var(--paper)}
+/* ブロック見出しの数値欄は .item の外にあるので、ここで地と文字を指定する */
+.blockhead .rep{width:62px;background:var(--ink2);border:1px solid var(--line);
+  border-radius:4px;padding:3px 4px;color:var(--paper);
+  font-family:"DM Mono",monospace;font-size:12px;text-align:center}
+.blockhead .rep::placeholder{color:var(--muted);opacity:1;font-family:inherit}
 .bbpm{width:62px}
 .bsum{font-family:"DM Mono",monospace;font-size:10.5px;color:var(--muted);
   letter-spacing:.04em;margin-right:auto;padding-left:2px}
@@ -483,7 +499,7 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
   </div>
   <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)">
     <label class="f">共有用のファイル名
-      <input id="shareId" value="song1" style="margin-left:5px;width:120px;background:var(--panel);
+      <input id="shareId" type="text" value="song1" style="margin-left:5px;width:120px;background:var(--panel);
         border:1px solid var(--line);border-radius:var(--r);padding:5px 8px;font-size:12.5px">
     </label>
     <button class="btn" id="btnShareFile">songs/○○.txt を書き出す</button>
