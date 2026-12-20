@@ -469,6 +469,11 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
       <input type="number" id="rampMax" value="180" min="30" max="400" step="1">
     </div>
     <div class="card">
+      <label class="f">左右の音色</label>
+      <label class="toggle"><input type="checkbox" id="chkSplitLR">左右で音色を変える</label>
+      <div class="f" style="margin-top:6px;line-height:1.5">切っておくと、長胴の左右（ドン・コン）と締の左右（テ・ケ）は同じ音で鳴ります。譜面の色と記号は分かれたままです。</div>
+    </div>
+    <div class="card">
       <label class="f">弱音の音量　<b id="softVal" style="color:var(--beam);font-family:'DM Mono',monospace">50%</b></label>
       <input type="range" id="softRange" min="10" max="90" step="5" value="50" style="width:100%;accent-color:var(--v1)">
     </div>
@@ -544,10 +549,10 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
    声（音色）
    ============================================================ */
 const VOICES = [
-  {key:"a", name:"ドン", glyph:"ド", css:"--v1", soft:true, part:"長胴 左"},
-  {key:"b", name:"コン", glyph:"コ", css:"--v2", soft:true, part:"長胴 右"},
-  {key:"c", name:"テ",   glyph:"テ", css:"--v3", soft:true, part:"締 左"},
-  {key:"d", name:"ケ",   glyph:"ケ", css:"--v4", soft:true, part:"締 右"},
+  {key:"a", name:"ドン", glyph:"ド", css:"--v1", soft:true, part:"長胴 右", pair:0},
+  {key:"b", name:"コン", glyph:"コ", css:"--v2", soft:true, part:"長胴 左", pair:0},
+  {key:"c", name:"テ",   glyph:"テ", css:"--v3", soft:true, part:"締 右",   pair:2},
+  {key:"d", name:"ケ",   glyph:"ケ", css:"--v4", soft:true, part:"締 左",   pair:2},
   {key:"g", name:"カ",   glyph:"カ", css:"--v5", part:"フチ"},
   {key:"h", name:"チャ", glyph:"チ", css:"--v6", part:"金物"},
   {key:"e", name:"合図",  glyph:"ポ", css:"--v7"},
@@ -607,6 +612,7 @@ function bootstrap(){
    ============================================================ */
 let AC = null, noiseBuf = null, master = null;
 let softVol = 0.5;
+let splitLR = false;   // false なら左右で同じ音色を鳴らす
 let rendering = false;
 
 function initAudio(){
@@ -648,6 +654,8 @@ function tone(t, f0, f1, dur, vol, type){
 
 function hit(vi, t, soft){
   if (S.muted[vi]) return;
+  // 左右を分けない設定のときは、対になっている側の音色で鳴らす
+  if (!splitLR && VOICES[vi] && VOICES[vi].pair != null) vi = VOICES[vi].pair;
   const k = soft ? softVol : 1;
   if (vi === 0){                       // ドン（長胴 左）D1
     tone(t, 190, 62, 0.42, 0.85 * k);
@@ -1083,6 +1091,13 @@ document.getElementById("bpmDown").onclick = () => setBpm(S.bpm - 1);
 document.getElementById("songName").oninput = e => S.name = e.target.value;
 document.getElementById("selRest").onchange = renderKuchi;
 document.getElementById("chkGuide").onchange = e => { guideOn = e.target.checked; };
+document.getElementById("chkSplitLR").onchange = e => {
+  splitLR = e.target.checked;
+  initAudio(); if (AC.state === "suspended") AC.resume();
+  if (!playing){                      // 違いがすぐ分かるよう、左右を続けて鳴らす
+    hit(0, AC.currentTime + 0.02); hit(1, AC.currentTime + 0.40);
+  }
+};
 function fitTop(){
   const h = document.querySelector("header").offsetHeight;
   document.documentElement.style.setProperty("--htop", h + "px");
@@ -1744,6 +1759,7 @@ function settingsSnapshot(){
     rampMax: document.getElementById("rampMax").value,
     rest: document.getElementById("selRest").value,
     soft: document.getElementById("softRange").value,
+    splitLR: document.getElementById("chkSplitLR").checked,
     follow: document.getElementById("chkFollow").checked,
     pin: document.getElementById("scoreSec").classList.contains("pinned"),
     syncMode: document.getElementById("chkSyncMode").checked,
@@ -1827,6 +1843,10 @@ function restore(){
     if (st.pin != null){
       document.getElementById("scoreSec").classList.toggle("pinned", !!st.pin);
       document.getElementById("btnPin").classList.toggle("on", !!st.pin);
+    }
+    if (st.splitLR != null){
+      document.getElementById("chkSplitLR").checked = !!st.splitLR;
+      splitLR = !!st.splitLR;
     }
     if (st.soft){
       document.getElementById("softRange").value = st.soft;
