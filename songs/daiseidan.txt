@@ -1,146 +1,238 @@
 #曲 大星団
 #BPM 100
-#声 a=ドン b=タン c=カ d=チャ e=合図 f=詰め
+#声 a=ドン b=コン c=テ d=ケ g=カ h=チャ e=合図 f=詰め
 #休符 -
+#合わせ 先頭=0.000 映像ずれ=0 頭から=0
 
 #譜 基本 4拍 16分
 a - ab b | a - b - | a - - - | a b a c
 
 #譜 D1 4拍 16分
-a - c c | - c - c | c - c - | a a c c
+a - c d | - c - d | c - d - | c d a b
 
 #譜 D2 4拍 16分
-a - a - | - - - - | c c c c | c c c c
+a - b - | - - - - | c d c d | c d c d
 
 #譜 D3 4拍 16分
-a - c c | c c c c | a - c c | c - a a
+a - c d | c d c d | a - c d | c - a b
 
 #譜 D4 4拍 16分
-a - c c | c - a a | a - c c | c - a a
+a - c d | c - a b | a - c d | c - a b
 
 #譜 D5 4拍 16分
-a - c c | a a a - | c c c c | c c c c
+a - c d | a b a - | c d c d | c d c d
 
 #譜 E1 4拍 16分
-a - - c | a - c - | a - - c | a - c -
+a - - d | a - d - | a - - d | a - d -
 
 #譜 E2 4拍 16分
-a - - c | a - c - | a - a - | a - a -
+a - - d | a - d - | a - b - | a - b -
 
 #譜 E3 4拍 16分
-c - - - | - - a - | - - - - | a - - -
+a - - - | - - b - | - - - - | a - - -
 
 #譜 E4 4拍 16分
-- - a - | - - - - | a - a - | a - a -
+- - b - | - - - - | a - b - | a - b -
 
 #譜 E5 4拍 16分
-a - a - | a - a - | a - a - | a - a -
+A - B - | A - B - | A - B - | A - B -
+
+#譜 E6 4拍 16分
+a - b - | a - b - | a - b - | a - b -
 
 #譜 F1 3拍 16分
-a - c c | a a a - | c c a a
+a - c d | a b a - | c d a b
 
 #譜 F2 3拍 16分
-a - c c | a a a - | c c c c
+a - c d | a b a - | c d c d
 
 #譜 F3 3拍 16分
-a - c c | - c c - | c c a a
+a - c d | - c d - | c d a b
 
 #譜 F4 3拍 16分
-a - c c | - c c - | c c c c
+a - c d | - c d - | c d c d
 
 #譜 F5 3拍 16分
-ce c c - | c - c c | c - c -
+ce d c - | d - c d | c - d -
 
 #譜 F6 4拍 16分
-ce - c - | c - c - | c - c - | c - c -
+ce - d - | c - d - | c - d - | c - d -
 
 #譜 F7 4拍 16分
-c c c c | c c c c | c c c c | c c c c
+c d c d | c d c d | c d c d | c d c d
 
 #譜 F8 4拍 16分
-c c c - | c c c c | - - - - | - - - -
+c d c - | c d c d | - - - - | - - - -
 
 #譜 finish1 4拍 16分
-c c c - | c c c - | c c c c | - c - c
+c d c - | c d c - | c d c d | - c - d
 
 #譜 finish2 4拍 16分
-c - c - | c c c - | c c - c | c - c -
+c - d - | c d c - | c d - d | c - d -
 
 #譜 finish3 4拍 16分
-c - c - | c - c c | c - c c | c - c -
+c - c d | - d c - | c d - d | c - d -
 
 #譜 finish4 4拍 16分
-c - - c | - - c - | - c - - | c - c -
+c - - d | - - c - | - d - - | c - d -
 
 #譜 finish5 4拍 16分
-f - - - | f - - - | a - - a | f - - -
+f - - - | f - - - | b - - a | f - - -
 
 #譜 I1 4拍 16分
-c - c c | - c - c | c - c - | c - - -
+c - c d | - d - c | c - d - | c - - -
 
 #譜 I2 4拍 16分
-ab - - - | - - - - | - - - - | - - - -
+ad - - - | - - - - | - - - - | - - - -
 
 #譜 I3 4拍 16分
-ac - - ac | - - - - | - - - - | - - - -
+adf - - adf | - f - - | f - - - | f - f -
+
+#譜 I3 写 4拍 16分
+adf - - ad | f - f - | f - - - | f - f -
 
 #譜 I4 4拍 16分
-ac - - ac | - - - - | c - c - | c c a -
+ad - - ad | - - - - | c - d - | c d a -
 
 #譜 I5 4拍 16分
-ac - - ac | - - - - | ab - - ab | - - ab -
+ad - - ad | - - - - | ad - - ad | - - ad -
 
 #譜 I6 4拍 16分
-ab - - - | ac - ac - | ac - ac - | ac - ac -
+ad - - - | ad - ad - | ad - ad - | ad - ad -
 
 #譜 I6 写 4拍 16分
-ac - ac - | ac - ac - | ac - ac - | ac - ac -
+ad - ad - | ad - ad - | ad - ad - | ad - ad -
 
 #譜 I7 4拍 16分
-ac - ac - | c c a a | a - a a | - a a -
+ad - ad - | c d a b | a - a b | - b a -
 
 #譜 I8 4拍 16分
-ac - - - | f - - - | c c c c | c c c c
+ad - - - | f - - - | c d c d | c d c d
 
 #譜 A1 4拍 16分
-a - c c | - a a - | a - c c | - a a a
+a - c d | - b a - | a - c d | - b a b
 
 #譜 A4 4拍 16分
-a - c c | - a a - | c c a a | a c c c
+a - c d | - b a - | c d a b | a c d c
 
 #譜 A2 4拍 16分
-a - c c | - a a - | a - c c | c c a a
+a - c d | - b a - | a - c d | c d a b
 
 #譜 A3 4拍 16分
-a - c c | - a a - | a - ac - | ac - c c
+a - c d | - b a - | a - ad - | ad - c d
 
 #譜 A5 4拍 16分
-a - c c | - a - a | a c c c | c c c c
+a - c d | - a - b | a d c d | c d c d
 
 #譜 B1 4拍 16分
-c - c c | c - - - | - - - - | - - - -
+c - c d | c - - - | e e - e | e - e -
 
 #譜 B2 4拍 16分
-ab - - ab | - - ab - | - - ac - | ac - - -
+ad - - ad | - - ad - | - - ad - | ad - - -
 
 #譜 C1 4拍 16分
-a - - - | ac - ac - | ac - ac - | ac - ac -
+a - - - | ad - ad - | ad - ad - | ad - ad -
 
 #譜 C2 4拍 16分
-ac - ac - | ac - ac - | ac - ac - | ac - ac -
+ad - ad - | ad - ad - | ad - ad - | ad - ad -
 
 #譜 C3 4拍 16分
-ac - - - | - - - - | - - - - | - - - -
+ad - - - | - - - - | - - - - | - - - -
+
+#譜 セットソロ地 4拍 16分
+a - - - | a - b - | a - - - | a - b -
+
+#譜 セットソロ1 4拍 16分
+ae - - - | ae - b - | ae - - - | ae - b -
+
+#譜 セットソロ2 4拍 16分
+ae - e - | a - be - | ae - - - | ae - b -
+
+#譜 セットソロ3 4拍 16分
+ae - e - | a - be - | ae - - - | ae - be -
+
+#譜 セットソロ4 4拍 16分
+a - e - | ae - b - | ae - - - | ae - b -
+
+#譜 セットソロ5 4拍 16分
+ae - - - | ae - be - | a - e - | ae - b -
+
+#譜 セットソロ6 4拍 16分
+ae - e - | a - be - | ae - e - | ae - be -
+
+#譜 セットソロ7 4拍 16分
+ae - - - | ae - b - | ae - - - | ae - b -
+
+#譜 セットソロ8 4拍 16分
+ae - e - | ae - be - | - - ace - | ace - - -
+
+#譜 セットソロ9 4拍 16分
+adf - - - | adf - f - | adf - - - | f - f -
+
+#譜 セットソロ10 4拍 16分
+adf - - - | af - df - | af - - - | adf - f -
+
+#譜 セットソロ11 4拍 16分
+af - d - | af - f - | adf - - - | af - df -
+
+#譜 セットソロ12 4拍 16分
+af - d - | f - af - | df - - - | af - df -
+
+#譜 セットソロ13 4拍 16分
+af - d - | f - df - | cf - d - | af - bf -
+
+#譜 セットソロ14 4拍 16分
+adf - - - | adf - f - | adf - - - | adf - f -
+
+#譜 セットソロ15 4拍 16分
+af - b - | af - bf - | - - adf - | adf - - -
+
+#譜 セットソロ16 4拍 16分
+ae - e - | a - b - | a - - - | ae - b -
+
+#譜 セットソロ17 4拍 16分
+ae - - - | ae - be - | a - e - | ae - b -
+
+#譜 セットソロ18 4拍 16分
+ae - e - | a - be - | ae - e - | a - be -
+
+#譜 セットソロ19 4拍 16分
+ae - - - | ae - b - | ae - - - | ae - b -
+
+#譜 セットソロ20 4拍 3連
+ae - e - e - | ae - e b e - | ae - - - - - | ae - - b - -
+
+#譜 セットソロ21 4拍 3連
+ae - e - e - | ae - e b e - | ae - - e - - | a - - be - -
+
+#譜 セットソロ22 4拍 16分
+ae - - - | ae - b - | ae - - - | ae - b -
+
+#譜 セットソロ23 4拍 16分
+ae - e - | ae - be - | - - ade - | ade - - -
+
+#譜 L9 4拍 16分
+f - - - | f - f - | f - - - | f - f -
+
+#譜 譜 71 4拍 16分
+- - - - | - - - - | - - - - | - - - -
 
 #構成 I
 I1 ×1
 I2 ×1
 I1 ×1
-I3 ×4
-I4 ×1
 I3 ×1
+L9 ×1
+I3 ×1
+L9 ×1
+I3 ×1
+L9 ×1
+I3 ×1
+L9 ×1
 I4 ×1
-I3 ×2
+I3 写 ×1
+I4 ×1
+I3 写 ×1
 I4 ×3
 I5 ×1
 I6 ×1
@@ -188,6 +280,31 @@ A5 ×1
 B1 ×1
 B2 ×1
 
+#構成 solo BPM=90
+セットソロ1 ×1
+セットソロ2 ×1
+セットソロ3 ×1
+セットソロ4 ×1
+セットソロ5 ×1
+セットソロ6 ×1
+セットソロ7 ×1
+セットソロ8 ×1
+セットソロ9 ×2
+セットソロ10 ×1
+セットソロ11 ×1
+セットソロ12 ×1
+セットソロ13 ×1
+セットソロ14 ×1
+セットソロ15 ×1
+セットソロ16 ×1
+セットソロ17 ×1
+セットソロ18 ×1
+セットソロ19 ×1
+セットソロ20 ×1
+セットソロ21 ×1
+セットソロ22 ×1
+セットソロ23 ×1
+
 #構成 B 写
 B1 ×1
 B2 ×1
@@ -197,7 +314,7 @@ C1 ×1
 C2 ×2
 C3 ×1
 
-#構成 D
+#構成 D BPM=130
 D1 ×1
 D2 ×1
 D3 ×1
@@ -217,15 +334,16 @@ D4 ×1
 D3 ×1
 D5 ×1
 
-#構成 e
+#構成 e BPM=130
 E1 ×7
 E2 ×1
 E1 ×6
 E3 ×1
 E4 ×1
-E5 ×4
+E5 ×2
+E6 ×2
 
-#構成 F
+#構成 F BPM=130
 F1 ×1
 F2 ×1
 F1 ×1
@@ -240,3 +358,11 @@ F5 ×8
 F6 ×4
 F7 ×4
 F8 ×1
+
+#構成 ラスト BPM=130
+finish1 ×1
+finish2 ×1
+finish3 ×1
+finish4 ×1
+finish5 ×1
+譜 71 ×1
