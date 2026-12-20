@@ -14,12 +14,14 @@
   --line2:#3E5B80;
   --paper:#EDE7DA;
   --muted:#8CA1BC;
-  --v1:#E24A2B;
-  --v2:#E0A32E;
-  --v3:#4FB3A5;
-  --v4:#A98CD8;
-  --v5:#6FB2E8;
-  --v6:#93A3B8;
+  --v1:#E24A2B;   /* ドン  長胴左 */
+  --v2:#EE7A45;   /* コン  長胴右 */
+  --v3:#E0A32E;   /* テ    締左 */
+  --v4:#F2CB63;   /* ケ    締右 */
+  --v5:#4FB3A5;   /* カ    フチ */
+  --v6:#A98CD8;   /* チャ  金物 */
+  --v7:#6FB2E8;   /* 合図 */
+  --v8:#93A3B8;   /* 詰め */
   --beam:#FFF3D0;
   --r:6px;
 }
@@ -115,7 +117,9 @@ label.f{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
   font-size:10px;color:var(--muted);flex:none;display:grid;place-items:center}
 .vmute.off{opacity:.35;text-decoration:line-through}
 .vname{font-size:12px;font-weight:700;letter-spacing:.05em;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
+  text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.vname i{display:block;font-style:normal;font-weight:400;font-size:9px;
+  color:var(--muted);letter-spacing:.02em}
 .cells{display:flex;gap:2px}
 
 .cell{width:34px;height:34px;flex:none;border-radius:5px;
@@ -487,7 +491,8 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
   <div class="msg" id="ioMsg"></div>
   <div class="hint">
     1マス＝1トークン、スペース区切り。同じマスで複数の音を鳴らすときは <code>ab</code> のように続けて書きます。<code>|</code> は拍の区切りで、読み込み時は無視されます。<br>
-    ドンとタンは弱音を大文字で表します（<code>a</code>＝強、<code>A</code>＝弱）。譜面のマスは押すたびに 強→弱→消 と切り替わります。<br>
+    太鼓の4音（ドン・コン・テ・ケ）は弱音を大文字で表します（<code>a</code>＝強、<code>A</code>＝弱）。そのマスは押すたびに 強→弱→消 と切り替わります。<br>
+    記号は ドン=<code>a</code>／コン=<code>b</code>／テ=<code>c</code>／ケ=<code>d</code>／カ=<code>g</code>／チャ=<code>h</code>／合図=<code>e</code>／詰め=<code>f</code> です。<br>
     書き出したテキストをそのまま保存しておけば、あとで貼り付けて復元できます。TSVはスプレッドシートにそのまま貼れます（読み込みも同じ形で対応）。
   </div>
   <div class="row" style="margin-top:10px">
@@ -539,14 +544,18 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
    声（音色）
    ============================================================ */
 const VOICES = [
-  {key:"a", name:"ドン", glyph:"ド", css:"--v1", soft:true},
-  {key:"b", name:"タン", glyph:"タ", css:"--v2", soft:true},
-  {key:"c", name:"カ",   glyph:"カ", css:"--v3"},
-  {key:"d", name:"チャ", glyph:"チ", css:"--v4"},
-  {key:"e", name:"合図",  glyph:"ポ", css:"--v5"},
-  {key:"f", name:"詰め",  glyph:"ン", css:"--v6"}
+  {key:"a", name:"ドン", glyph:"ド", css:"--v1", soft:true, part:"長胴 左"},
+  {key:"b", name:"コン", glyph:"コ", css:"--v2", soft:true, part:"長胴 右"},
+  {key:"c", name:"テ",   glyph:"テ", css:"--v3", soft:true, part:"締 左"},
+  {key:"d", name:"ケ",   glyph:"ケ", css:"--v4", soft:true, part:"締 右"},
+  {key:"g", name:"カ",   glyph:"カ", css:"--v5", part:"フチ"},
+  {key:"h", name:"チャ", glyph:"チ", css:"--v6", part:"金物"},
+  {key:"e", name:"合図",  glyph:"ポ", css:"--v7"},
+  {key:"f", name:"詰め",  glyph:"ン", css:"--v8"}
 ];
-const NV = 6;
+const NV = 8;
+/* 6声だった頃の並び。保存データを読むときの対応表に使う */
+const OLD6 = ["a","b","c","d","e","f"];
 
 /* ============================================================
    状態
@@ -557,7 +566,7 @@ let S = {
   patterns: [],
   blocks: [],
   selPat: 0,
-  muted: [false,false,false,false,false,false]
+  muted: new Array(8).fill(false)
 };
 
 let uid = 1;
@@ -640,21 +649,28 @@ function tone(t, f0, f1, dur, vol, type){
 function hit(vi, t, soft){
   if (S.muted[vi]) return;
   const k = soft ? softVol : 1;
-  if (vi === 0){                       // ドン（低い胴）
+  if (vi === 0){                       // ドン（長胴 左）D1
     tone(t, 190, 62, 0.42, 0.85 * k);
     tone(t, 320, 110, 0.10, 0.22 * k, "triangle");
     noise(t, 0.05, 260, 0.7, 0.30 * k, "lowpass");
-  } else if (vi === 1){                // タン（高い胴）
+  } else if (vi === 1){                // コン（長胴 右）D2
+    tone(t, 160, 52, 0.50, 0.88 * k);
+    tone(t, 280, 95, 0.11, 0.20 * k, "triangle");
+    noise(t, 0.055, 220, 0.7, 0.30 * k, "lowpass");
+  } else if (vi === 2){                // テ（締 左）T1
     tone(t, 420, 150, 0.20, 0.62 * k);
     noise(t, 0.04, 900, 1.0, 0.24 * k);
-  } else if (vi === 2){                // カ（縁）
+  } else if (vi === 3){                // ケ（締 右）T2
+    tone(t, 360, 140, 0.22, 0.64 * k);
+    noise(t, 0.04, 760, 1.0, 0.22 * k);
+  } else if (vi === 4){                // カ（フチ）K1
     noise(t, 0.055, 2400, 2.6, 0.55);
     tone(t, 1500, 900, 0.035, 0.16, "square");
-  } else if (vi === 3){                // チャ（金物）
+  } else if (vi === 5){                // チャ（金物）C1
     noise(t, 0.22, 5200, 0.8, 0.30, "highpass");
     tone(t, 3100, 2900, 0.14, 0.10, "square");
     tone(t, 4700, 4400, 0.14, 0.08, "square");
-  } else if (vi === 4){                // 合図（時報のポン）
+  } else if (vi === 6){                // 合図（時報のポン）
     pip(t, 880, 0.17, 0.42);
   } else {                             // 詰め（ン）— 押さえた短い音
     tone(t, 175, 108, 0.055, 0.30);
@@ -921,7 +937,8 @@ function renderGrid(){
     h += '<div class="gline"><div class="vlabel">'
       + '<button class="vmute' + (S.muted[v] ? " off" : "") + '" data-mute="' + v + '" title="ミュート">'
       + VOICES[v].glyph + '</button>'
-      + '<span class="vname" style="color:var(' + VOICES[v].css + ')">' + VOICES[v].name + '</span>'
+      + '<span class="vname" style="color:var(' + VOICES[v].css + ')">' + VOICES[v].name
+      + (VOICES[v].part ? '<i>' + VOICES[v].part + '</i>' : '') + '</span>'
       + '</div><div class="cells">';
     for (let i = 0; i < n; i++){
       const on = p.grid[v][i];
@@ -1770,17 +1787,34 @@ function restore(){
     S.blocks = (d.blocks && d.blocks.length) ? d.blocks
       : [{name:"序", items:[{patId:d.patterns[0].id, rep:1}]}];
     S.selPat = Math.min(d.selPat || 0, S.patterns.length - 1);
-    S.muted = Array.from({length:NV}, (_, i) => !!(d.muted && d.muted[i]));
+    S.muted = Array.from({length:NV}, () => false);
+    if (d.muted){
+      const six = d.muted.length === 6;
+      d.muted.forEach((m, i) => {
+        const to = six ? VOICES.findIndex(x => x.key === OLD6[i]) : i;
+        if (to >= 0 && to < NV) S.muted[to] = !!m;
+      });
+    }
     // id の衝突を避けるため採番を進めておく
     S.patterns.forEach(p => {
       const m = /^p(\d+)$/.exec(p.id || "");
       if (m) uid = Math.max(uid, parseInt(m[1], 10) + 1);
       // 音色が増えた版で読んでも落ちないよう行数をそろえる
       const n = p.beats * p.div;
-      p.grid = Array.from({length:NV}, (_, v) => {
-        const row = (p.grid && p.grid[v]) ? p.grid[v] : [];
-        return Array.from({length:n}, (_, i) => (row[i] === 2 ? 2 : (row[i] ? 1 : 0)));
-      });
+      const src = p.grid || [];
+      // 6声だった頃のデータは、記号をたよりに新しい並びへ移す
+      const idxOf = (v) => {
+        if (src.length === 6 && v < 6) return VOICES.findIndex(x => x.key === OLD6[v]);
+        return v;
+      };
+      const out = Array.from({length:NV}, () => new Array(n).fill(0));
+      for (let v = 0; v < src.length && v < NV; v++){
+        const to = idxOf(v);
+        if (to < 0) continue;
+        const row = src[v] || [];
+        for (let i = 0; i < n; i++) out[to][i] = (row[i] === 2 ? 2 : (row[i] ? 1 : 0));
+      }
+      p.grid = out;
     });
     const st = d.settings || {};
     if (st.loop) document.getElementById("selLoop").value = st.loop;
