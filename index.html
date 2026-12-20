@@ -205,6 +205,13 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
 
 <main>
 
+<div id="shareBar" style="display:none;background:#243953;border:1px solid var(--line2);
+  border-radius:10px;padding:10px 12px;margin-bottom:16px;display:none;
+  align-items:center;gap:10px;flex-wrap:wrap">
+  <span style="font-size:13px">共有された譜面 <b id="shareBarName" style="color:var(--v2)"></b> を表示しています（開くたびに最新版が読み込まれます）</span>
+  <button class="btn sm" id="btnAdopt" style="margin-left:auto">自分の作業に取り込む</button>
+</div>
+
 <section id="scoreSec" class="pinned">
   <h2>譜面</h2>
   <div class="score">
@@ -310,6 +317,15 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
     <label class="toggle" style="margin-left:auto"><input type="checkbox" id="chkAuto" checked>自動保存</label>
     <button class="btn ghost sm" id="btnReset">保存を消して最初から</button>
   </div>
+  <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)">
+    <label class="f">共有用のファイル名
+      <input id="shareId" value="song1" style="margin-left:5px;width:120px;background:var(--panel);
+        border:1px solid var(--line);border-radius:var(--r);padding:5px 8px;font-size:12.5px">
+    </label>
+    <button class="btn" id="btnShareFile">songs/○○.txt を書き出す</button>
+    <button class="btn" id="btnShareUrl">共有URLをコピー</button>
+  </div>
+  <div class="hint" id="shareHint"></div>
   <div class="hint" id="saveNote">編集内容はこのブラウザ内に自動保存され、次に開いたときそのまま続きから使えます。別の端末へ移すときや、複数の曲を持っておきたいときは「ファイルに保存」を使ってください。</div>
 </section>
 
@@ -717,10 +733,10 @@ function patToKuchi(p){
       const g = p.grid[v][i];
       if (g) t += (g === 2 ? "(" + VOICES[v].glyph + ")" : VOICES[v].glyph);
     }
-    out.push(t || "�racle");
+    out.push(t || " racle");
     if (i % p.div === p.div - 1 && i !== n - 1) out.push("｜");
   }
-  return out.join(" ").replace(/�racle/g, "・");
+  return out.join(" ").replace(/ racle/g, "・");
 }
 function renderKuchi(){
   const p = curPat(); if (!p) return;
@@ -1102,16 +1118,19 @@ document.getElementById("btnExport").onclick = () => {
 document.getElementById("btnExportTsv").onclick = () => {
   document.getElementById("io").value = toTsv(); msg("TSVで書き出しました。スプレッドシートに貼り付けられます。", true);
 };
+function applyText(t){
+  const st = fromText(t);
+  if (playing) stop();
+  S = st;
+  document.getElementById("songName").value = S.name;
+  setBpm(S.bpm);
+  renderAll();
+}
 document.getElementById("btnImport").onclick = () => {
   const t = document.getElementById("io").value;
   if (!t.trim()){ msg("読み込む内容が空です。", false); return; }
   try {
-    const st = fromText(t);
-    if (playing) stop();
-    S = st;
-    document.getElementById("songName").value = S.name;
-    setBpm(S.bpm);
-    renderAll();
+    applyText(t);
     msg("読み込みました：譜面 " + S.patterns.length + " / ブロック " + S.blocks.length, true);
   } catch (err){
     msg("読み込めませんでした：" + err.message, false);
@@ -1281,6 +1300,8 @@ document.getElementById("btnMp3").onclick = async () => {
    自動保存（ブラウザ内に保存）
    ============================================================ */
 const SKEY = "taiko-trainer-v1";
+const SHARED = new URLSearchParams(location.search).get("song");
+let sharedMode = false;   // 共有URLで開いているあいだは自分の保存に触れない
 let lastSaved = "";
 let saveOK = true;
 
@@ -1306,6 +1327,7 @@ function serialize(){
   });
 }
 function saveNow(){
+  if (sharedMode) return;
   if (!saveOK || !document.getElementById("chkAuto").checked) return;
   const s = serialize();
   if (s === lastSaved) return;
@@ -1372,10 +1394,69 @@ document.getElementById("btnReset").onclick = () => {
 };
 
 /* ============================================================
+   共有（songs/○○.txt を読み込む）
+   ============================================================ */
+function songUrl(id){
+  const base = location.href.split("?")[0].split("#")[0].replace(/[^/]*$/, "");
+  return base + "songs/" + encodeURIComponent(id) + ".txt";
+}
+function shareUrl(id){
+  const base = location.href.split("?")[0].split("#")[0];
+  return base + "?song=" + encodeURIComponent(id);
+}
+async function loadShared(id){
+  const bar = document.getElementById("shareBar");
+  try {
+    // キャッシュを避けて必ず最新を取りにいく
+    const res = await fetch(songUrl(id) + "?t=" + Date.now(), {cache:"no-store"});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    applyText(await res.text());
+    sharedMode = true;
+    document.getElementById("shareBarName").textContent = S.name || id;
+    bar.style.display = "flex";
+    document.getElementById("chkAuto").checked = false;
+  } catch (e){
+    sharedMode = false;
+    document.getElementById("shareBarName").textContent = id;
+    bar.style.display = "flex";
+    bar.querySelector("span").textContent =
+      "共有譜面「" + id + "」を読み込めませんでした（songs/" + id + ".txt が見つかりません）。";
+    document.getElementById("btnAdopt").style.display = "none";
+    restore();
+    renderAll();
+  }
+}
+document.getElementById("btnAdopt").onclick = () => {
+  sharedMode = false;
+  document.getElementById("chkAuto").checked = true;
+  lastSaved = "";
+  saveNow();
+  document.getElementById("shareBar").style.display = "none";
+  history.replaceState(null, "", location.pathname);
+};
+document.getElementById("btnShareFile").onclick = () => {
+  const id = (document.getElementById("shareId").value || "song1").trim();
+  const blob = new Blob([toText()], {type:"text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = id + ".txt";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  document.getElementById("shareHint").textContent =
+    "このファイルを GitHub の songs フォルダに " + id + ".txt として置くと、" + shareUrl(id) + " で共有できます。";
+};
+document.getElementById("btnShareUrl").onclick = async () => {
+  const id = (document.getElementById("shareId").value || "song1").trim();
+  const u = shareUrl(id);
+  try { await navigator.clipboard.writeText(u); document.getElementById("shareHint").textContent = "コピーしました：" + u; }
+  catch (e){ document.getElementById("shareHint").textContent = u; }
+};
+
+/* ============================================================
    起動
    ============================================================ */
 bootstrap();
-if (!restore()) { /* 保存が無ければ初期の例題のまま */ }
+if (SHARED){ loadShared(SHARED); }
+else if (!restore()) { /* 保存が無ければ初期の例題のまま */ }
 setBpm(S.bpm);
 renderAll();
 lastSaved = serialize();
