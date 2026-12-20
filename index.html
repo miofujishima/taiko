@@ -151,6 +151,15 @@ label.f{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
   border:1px solid var(--line);color:var(--v2);font-size:11px;display:grid;
   place-items:center;flex:none}
 .bars{display:flex;gap:6px;flex-wrap:wrap}
+.block.closed .bars,.block.closed .bsync{display:none}
+.block.closed .blockhead{margin-bottom:0}
+body.nosync .bsync{display:none}
+.caret{width:24px;height:24px;border-radius:4px;color:var(--muted);font-size:12px;
+  display:grid;place-items:center;flex:none}
+.caret:hover{background:var(--line);color:var(--paper)}
+.bbpm{width:62px}
+.bsum{font-family:"DM Mono",monospace;font-size:10.5px;color:var(--muted);
+  letter-spacing:.04em;margin-right:auto;padding-left:2px}
 .item{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
   padding:5px 6px 5px 9px;display:flex;align-items:center;gap:5px;font-size:12.5px}
 .item.playing{border-color:var(--v2);background:#3A3320}
@@ -181,6 +190,24 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
 .msg.ok{display:block;background:#1B3A33;color:#8FE0CE;border:1px solid #2E6B5C}
 .msg.ng{display:block;background:#3D2320;color:#F0A597;border:1px solid #7A3B33}
 
+/* ---------- song sync ---------- */
+.wave{width:100%;height:92px;display:block;background:var(--ink2);
+  border:1px solid var(--line);border-radius:10px;margin-top:10px;
+  touch-action:manipulation;cursor:crosshair}
+.zoom{width:100%;height:64px;display:block;background:var(--ink2);
+  border:1px solid var(--line);border-radius:10px;margin-top:8px;
+  touch-action:manipulation;cursor:crosshair}
+.wavehint{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.65}
+#vid{width:100%;max-width:420px;display:block;border-radius:10px;
+  border:1px solid var(--line);background:#000;margin-top:10px}
+.offbtns .btn{min-width:46px}
+.bsync{margin-top:6px;padding-top:7px;border-top:1px dashed var(--line)}
+.bstart{width:84px!important}
+#padTap.on{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;
+  background:var(--v1);border-color:var(--v1);color:#fff;
+  box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.vval{color:var(--beam);font-family:"DM Mono",monospace}
+
 @media (max-width:560px){
   .brand{font-size:16px;letter-spacing:.08em}
   .vlabel{width:60px}
@@ -206,8 +233,7 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
 <main>
 
 <div id="shareBar" style="display:none;background:#243953;border:1px solid var(--line2);
-  border-radius:10px;padding:10px 12px;margin-bottom:16px;display:none;
-  align-items:center;gap:10px;flex-wrap:wrap">
+  border-radius:10px;padding:10px 12px;margin-bottom:16px;align-items:center;gap:10px;flex-wrap:wrap">
   <span style="font-size:13px">共有された譜面 <b id="shareBarName" style="color:var(--v2)"></b> を表示しています（開くたびに最新版が読み込まれます）</span>
   <button class="btn sm" id="btnAdopt" style="margin-left:auto">自分の作業に取り込む</button>
 </div>
@@ -228,6 +254,7 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
         <option value="6">3連（1拍6分割）</option>
         <option value="8">32分（1拍8分割）</option>
       </select>
+      <button class="btn sm" id="btnPatPlay" title="この小節だけをくり返し鳴らす">▶ この譜面だけ</button>
       <button class="btn sm" id="btnClear">全消し</button>
       <button class="btn sm" id="btnShiftL">←ずらす</button>
       <button class="btn sm" id="btnShiftR">ずらす→</button>
@@ -240,6 +267,133 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
       </div>
     </div>
     <div class="kuchi" id="kuchi"></div>
+  </div>
+</section>
+
+<section id="syncSec">
+  <h2>曲に合わせる</h2>
+  <label class="toggle" style="margin-bottom:10px"><input type="checkbox" id="chkSyncMode">動画・音源に合わせて使う</label>
+  <div class="hint" id="syncOffNote" style="margin-top:0">オフのあいだは、曲や動画を使わないふつうのメトロノームとして動きます。動画に合わせて作った譜面も、そのまま単体で使えます。</div>
+
+  <div id="syncTop" style="display:none">
+  <div class="row">
+    <button class="btn primary" id="btnPickSong">曲・動画を選ぶ</button>
+    <input type="file" id="songInput" accept="audio/*,video/*" style="display:none">
+    <button class="btn ghost sm" id="btnClearSong">外す</button>
+    <span class="f" id="songStat">まだ読み込んでいません</span>
+  </div>
+
+  <div id="syncBody" style="display:none">
+    <video id="vid" playsinline muted preload="auto" style="display:none"></video>
+
+    <div class="row" style="margin-top:10px">
+      <label class="toggle"><input type="checkbox" id="chkSync" checked>曲と一緒に鳴らす</label>
+      <label class="toggle"><input type="checkbox" id="chkFromTop">曲の最初から流す</label>
+    </div>
+
+    <canvas id="wave" class="wave"></canvas>
+    <div class="wavehint">波形をタップすると再生位置（赤い線）が動きます。細い線が小節の区切り、黄色い線が各ブロックの頭、薄い線が1小節目の頭です。</div>
+
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" id="btnPrev">曲だけ再生</button>
+      <span class="f">再生位置 <b id="curTime" class="vval">0:00.000</b></span>
+      <button class="btn sm" data-cur="-1">−1秒</button>
+      <button class="btn sm" data-cur="-0.1">−0.1</button>
+      <button class="btn sm" data-cur="-0.01">−0.01</button>
+      <button class="btn sm" data-cur="0.01">＋0.01</button>
+      <button class="btn sm" data-cur="0.1">＋0.1</button>
+      <button class="btn sm" data-cur="1">＋1秒</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <span class="f">この再生位置を</span>
+      <select id="selBlockSet" style="width:auto"></select>
+      <span class="f">の1小節目の頭にする</span>
+      <button class="btn sm" id="btnSetBlock">設定</button>
+    </div>
+
+    <canvas id="zoom" class="zoom"></canvas>
+    <div class="wavehint">拡大（再生位置の前後1秒）。タップすると再生位置が細かく動きます。</div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <label class="f">1小節目の頭（秒）</label>
+        <input type="number" id="offNum" step="0.001" min="0" value="0">
+        <div class="row offbtns" style="margin-top:7px">
+          <button class="btn sm" data-off="-0.1">−100</button>
+          <button class="btn sm" data-off="-0.01">−10</button>
+          <button class="btn sm" data-off="0.01">＋10</button>
+          <button class="btn sm" data-off="0.1">＋100</button>
+          <span class="f">ミリ秒</span>
+        </div>
+        <button class="btn sm" id="btnHere" style="margin-top:7px">再生位置をここにする</button>
+      </div>
+
+      <div class="card">
+        <label class="f">テンポ合わせ</label>
+        <div class="row">
+          <button class="btn" id="btnTap">タップ</button>
+          <span class="f" id="tapInfo">曲に合わせて4回以上たたいてください</span>
+        </div>
+        <div class="row offbtns" style="margin-top:7px">
+          <button class="btn sm" data-bpm="-1">−1</button>
+          <button class="btn sm" data-bpm="-0.1">−0.1</button>
+          <button class="btn sm" data-bpm="-0.01">−0.01</button>
+          <button class="btn sm" data-bpm="0.01">＋0.01</button>
+          <button class="btn sm" data-bpm="0.1">＋0.1</button>
+          <button class="btn sm" data-bpm="1">＋1</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <label class="f">曲の音量　<b id="songVolVal" class="vval">90%</b></label>
+        <input type="range" id="songVolRange" min="0" max="100" step="5" value="90" style="width:100%;accent-color:var(--v3)">
+        <label class="toggle" style="margin-top:7px"><input type="checkbox" id="chkSongMute">曲を消す</label>
+      </div>
+
+      <div class="card">
+        <label class="f">太鼓の音量　<b id="taikoVolVal" class="vval">90%</b></label>
+        <input type="range" id="taikoVolRange" min="0" max="100" step="5" value="90" style="width:100%;accent-color:var(--v1)">
+        <label class="toggle" style="margin-top:7px"><input type="checkbox" id="chkTaikoMute">太鼓を消す</label>
+      </div>
+
+      <div class="card" id="vidCard" style="display:none">
+        <label class="f">映像のずれ補正　<b id="vshiftVal" class="vval">0 ms</b></label>
+        <input type="range" id="vshift" min="-400" max="400" step="10" value="0" style="width:100%;accent-color:var(--v5)">
+        <div class="wavehint">映像が音より遅いときはプラス側へ。</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <label class="f">拍の地図（生演奏やテンポが揺れる曲むけ）</label>
+      <div class="row" style="margin-top:7px">
+        <button class="btn primary" id="btnRec">タップ記録をはじめる</button>
+        <label class="f" style="display:inline">単位
+          <select id="selUnit" style="width:auto;margin-left:5px">
+            <option value="beat">1拍ごと</option>
+            <option value="bar">小節の頭だけ</option>
+          </select>
+        </label>
+        <label class="toggle"><input type="checkbox" id="chkSnap" checked>打点に吸い付ける</label>
+        <label class="f" style="display:inline">ずれ補正
+          <input type="number" id="tapAdj" value="0" step="10" style="width:72px;margin-left:5px"> ms</label>
+      </div>
+      <button class="btn" id="padTap" style="display:none;width:100%;padding:26px 10px;margin-top:9px;font-size:17px">ここをタップ（スペースキーでも）</button>
+      <div class="row" style="margin-top:9px">
+        <label class="toggle"><input type="checkbox" id="chkMap">地図を使う</label>
+        <button class="btn sm" id="btnUndoTap">1つ戻す</button>
+        <button class="btn sm ghost" id="btnClearMap">地図を消す</button>
+        <span class="f" id="mapStat">地図はまだありません</span>
+      </div>
+      <div class="wavehint">記録は必ず1小節目の頭からはじめます。ブロックの指定があればその1秒前から、なければ曲の頭から流れます。<br>ここは曲全体をまとめて記録するときに使います。ブロックごとの記録は「構成」から、小節の頭だけをたたきます。<br>記録をはじめると曲が頭から流れます。聞きながら拍をたたいてください。地図を使っているあいだは、太鼓はBPMではなくこの地図に従って鳴ります。</div>
+    </div>
+
+    <div class="hint">
+      曲と太鼓は同じ時計で鳴るので、長く再生してもずれません。イヤホンの遅れは両方に同じだけかかるため、耳には揃って聞こえます。<br>
+      曲のファイルはこのブラウザの中だけで読み込まれ、どこにも送られません。ただし大きすぎるため自動保存には含まれず、開くたびに選び直しが必要です（合わせ位置とテンポは保存されます）。<br>
+      合わせ位置・テンポ・映像のずれ補正・曲のファイル名は、下の「テキストに書き出す」にも含まれます。別の端末へ移すときはそれを持っていってください。<br>
+      曲と合わせているあいだは、頭のカウントと「ループごとにテンポを上げる」は働きません。音声の書き出しにも曲は含まれません。
+    </div>
+  </div>
   </div>
 </section>
 
@@ -256,7 +410,17 @@ textarea{width:100%;min-height:210px;background:var(--ink2);border:1px solid var
 <section>
   <h2>構成</h2>
   <div id="blocks"></div>
-  <button class="btn" id="btnNewBlock">＋ ブロックを追加</button>
+  <div class="row">
+    <button class="btn" id="btnNewBlock">＋ ブロックを追加</button>
+    <button class="btn ghost sm" id="btnFoldAll">すべて閉じる / 開く</button>
+    <button class="btn ghost sm" id="btnClearAlign">合わせをすべて消す</button>
+    <button class="btn ghost sm" id="btnClearBlocks">ブロックをすべて消す</button>
+  </div>
+  <div class="hint">
+    曲を読み込むと、ブロックごとに「曲の開始」秒を決められます。ブロックの頭さえ合わせておけば、そこからテンポで進むので、曲全体の地図を作らなくても section ごとに合わせられます。<br>
+    もっと細かく揺れる場所は「小節頭を記録」で、そのブロックだけの拍の地図を作れます。小節の頭だけたたけば、あいだの拍は自動で割り振られます。地図があるブロックは地図が優先されます。<br>
+    「合わせをすべて消す」は全ブロックの開始秒と地図だけを消します。「ブロックをすべて消す」は構成そのものを作り直します。
+  </div>
 </section>
 
 <section>
@@ -418,13 +582,17 @@ function bootstrap(){
    ============================================================ */
 let AC = null, noiseBuf = null, master = null;
 let softVol = 0.5;
+let rendering = false;
 
 function initAudio(){
   if (AC) return;
   AC = new (window.AudioContext || window.webkitAudioContext)();
   master = AC.createGain();
-  master.gain.value = 0.9;
+  master.gain.value = taikoMuted ? 0 : taikoVol;
   master.connect(AC.destination);
+  songGain = AC.createGain();
+  songGain.gain.value = songMuted ? 0 : songVol;
+  songGain.connect(AC.destination);
   const n = AC.sampleRate * 0.5;
   noiseBuf = AC.createBuffer(1, n, AC.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -513,12 +681,27 @@ let stepPos = 0;
 let nextTime = 0;
 let countLeft = 0;     // 残りカウント数
 let countBeats = 4;
+let countBpm = 100;
 let guideOn = false;
+let modeOverride = null;   // 「この譜面だけ」再生中は "pattern"
+function playMode(){ return modeOverride || document.getElementById("selLoop").value; }
+/* ブロックに指定があればそのBPM、なければ上の基本BPM */
+function bpmOfBlock(bi){
+  const b = S.blocks[bi];
+  const v = b && b.bpm;
+  return (v && v > 0) ? +v : S.bpm;
+}
+function bpmOfNode(node){
+  return (node && node.blockIdx >= 0) ? bpmOfBlock(node.blockIdx) : S.bpm;
+}
 let visQ = [];         // 画面用 [{time, patId, step, seqPos}]
+let beatAcc = 0;       // 曲の頭から何拍目か（曲全体の拍の地図用）
+let blockBeat = 0;     // いまのブロックの頭から何拍目か
+let lastBlockIdx = -2;
 const LOOKAHEAD = 0.12, TICK = 25;
 
 function buildSeq(startBlock){
-  const mode = document.getElementById("selLoop").value;
+  const mode = playMode();
   const out = [];
   if (mode === "pattern"){
     const p = curPat();
@@ -540,7 +723,7 @@ function buildSeq(startBlock){
 function start(startBlock){
   initAudio();
   if (AC.state === "suspended") AC.resume();
-  const mode = document.getElementById("selLoop").value;
+  const mode = playMode();
   seq = buildSeq(mode === "block" ? (startBlock != null ? startBlock : 0) : startBlock);
   if (mode === "all" && startBlock != null){
     // 頭出し：そのブロックの先頭までスキップ
@@ -550,12 +733,24 @@ function start(startBlock){
   if (!seq.length){ const p = curPat(); if (p) seq = [{patId:p.id, blockIdx:-1, itemIdx:-1}]; }
   if (!seq.length) return;
 
-  seqPos = 0; stepPos = 0; visQ = [];
+  seqPos = 0; stepPos = 0; visQ = []; beatAcc = 0; blockBeat = 0; lastBlockIdx = -2;
   const first = patById(seq[0].patId) || curPat();
   countBeats = first ? first.beats : 4;
+  countBpm = bpmOfNode(seq[0]);
   countLeft = document.getElementById("chkCount").checked ? countBeats : 0;
   guideOn = document.getElementById("chkGuide").checked;
-  nextTime = AC.currentTime + 0.1;
+  const t0 = AC.currentTime + 0.15;
+  if (syncActive()){
+    countLeft = 0;                                  // 曲に合わせるときはカウントを入れない
+    const bi0 = seq[0] ? seq[0].blockIdx : -1;
+    const a0 = bi0 >= 0 ? blockAnchor(bi0) : null;
+    const head = (a0 != null) ? a0 : (mapActive() ? beatMap[0] : songOffset);
+    const seek = document.getElementById("chkFromTop").checked ? 0 : Math.max(0, head);
+    startSong(t0, seek);
+    nextTime = t0 + (head - seek);
+  } else {
+    nextTime = t0;
+  }
   playing = true;
   document.getElementById("btnPlay").textContent = "■";
   document.getElementById("btnPlay").classList.add("on");
@@ -565,6 +760,10 @@ function start(startBlock){
 
 function stop(){
   playing = false;
+  modeOverride = null;
+  const bp = document.getElementById("btnPatPlay");
+  if (bp){ bp.textContent = "▶ この譜面だけ"; bp.classList.remove("primary"); }
+  stopSong();
   clearInterval(timer); timer = null;
   visQ = [];
   document.getElementById("btnPlay").textContent = "▶";
@@ -579,7 +778,7 @@ function scheduler(){
   while (nextTime < AC.currentTime + LOOKAHEAD){
     if (countLeft > 0){
       countClick(nextTime, countLeft === countBeats);
-      nextTime += 60 / S.bpm;
+      nextTime += 60 / countBpm;
       countLeft--;
       continue;
     }
@@ -587,16 +786,28 @@ function scheduler(){
     const p = node ? patById(node.patId) : null;
     if (!p){ stop(); return; }
     const n = stepsOf(p);
-    if (guideOn && stepPos % p.div === 0) countClick(nextTime, stepPos === 0, true);
-    for (let v = 0; v < NV; v++){ const g = p.grid[v][stepPos]; if (g) hit(v, nextTime, g === 2); }
-    visQ.push({time:nextTime, patId:p.id, step:stepPos, seqPos:seqPos});
-    nextTime += (60 / S.bpm) / p.div;
+    if (node.blockIdx !== lastBlockIdx){ lastBlockIdx = node.blockIdx; blockBeat = 0; }
+    let t = nextTime;
+    if (syncActive() && songSrc){
+      const s = stepSongSec(node, blockBeat, beatAcc);
+      if (s != null){
+        const c = songT0 - songSeekAt + s;
+        if (c >= AC.currentTime - 0.03) t = c;   // 過去に飛ばない
+      }
+    }
+    if (guideOn && stepPos % p.div === 0) countClick(t, stepPos === 0, true);
+    for (let v = 0; v < NV; v++){ const g = p.grid[v][stepPos]; if (g) hit(v, t, g === 2); }
+    visQ.push({time:t, patId:p.id, step:stepPos, seqPos:seqPos});
+    beatAcc += 1 / p.div;
+    blockBeat += 1 / p.div;
+    nextTime = t + (60 / bpmOfNode(node)) / p.div;
 
     stepPos++;
     if (stepPos >= n){
       stepPos = 0; seqPos++;
       if (seqPos >= seq.length){
-        const mode = document.getElementById("selLoop").value;
+        lastBlockIdx = -2;
+        const mode = playMode();
         if (mode === "off"){
           setTimeout(stop, 400 + (nextTime - AC.currentTime) * 1000);
           return;
@@ -604,7 +815,7 @@ function scheduler(){
         seqPos = 0;
         const step = parseInt(document.getElementById("rampStep").value, 10) || 0;
         const max  = parseInt(document.getElementById("rampMax").value, 10) || 400;
-        if (step > 0 && S.bpm < max) setBpm(Math.min(max, S.bpm + step));
+        if (step > 0 && !syncActive() && S.bpm < max) setBpm(Math.min(max, S.bpm + step));
       }
     }
   }
@@ -643,9 +854,11 @@ function paint(){
     const bname = (node && node.blockIdx >= 0 && S.blocks[node.blockIdx])
       ? S.blocks[node.blockIdx].name : "—";
     const beatNo = p ? (Math.floor(cur.step / p.div) + 1) : 1;
+    const nb = (node && node.blockIdx >= 0 && S.blocks[node.blockIdx] && S.blocks[node.blockIdx].bpm)
+      ? " / " + (+S.blocks[node.blockIdx].bpm) + "BPM" : "";
     document.getElementById("nowPlaying").innerHTML =
       "<b>" + esc(bname) + "</b> / " + esc(p ? p.name : "") +
-      " / " + beatNo + "拍目";
+      " / " + beatNo + "拍目" + nb;
     document.querySelectorAll(".item.playing").forEach(e => e.classList.remove("playing"));
     document.querySelectorAll(".block.cur").forEach(e => e.classList.remove("cur"));
     if (node && node.blockIdx >= 0){
@@ -655,12 +868,16 @@ function paint(){
       if (ie) ie.classList.add("playing");
     }
   }
+  syncTick();
   requestAnimationFrame(paint);
 }
 
 function setBpm(v){
-  S.bpm = Math.max(20, Math.min(400, Math.round(v)));
-  document.getElementById("bpmVal").textContent = S.bpm;
+  v = Math.max(20, Math.min(400, Math.round(v * 100) / 100));
+  S.bpm = v;
+  document.getElementById("bpmVal").textContent =
+    (Math.abs(v - Math.round(v)) < 0.0001) ? String(Math.round(v)) : v.toFixed(2);
+  syncRedraw();
 }
 
 /* ============================================================
@@ -733,10 +950,10 @@ function patToKuchi(p){
       const g = p.grid[v][i];
       if (g) t += (g === 2 ? "(" + VOICES[v].glyph + ")" : VOICES[v].glyph);
     }
-    out.push(t || " racle");
+    out.push(t || "・");
     if (i % p.div === p.div - 1 && i !== n - 1) out.push("｜");
   }
-  return out.join(" ").replace(/ racle/g, "・");
+  return out.join(" ");
 }
 function renderKuchi(){
   const p = curPat(); if (!p) return;
@@ -768,19 +985,43 @@ function renderBlocks(){
       + '<button class="ibtn" data-iright="' + bi + ',' + ii + '" title="右へ">›</button>'
       + '<button class="ibtn" data-idel="' + bi + ',' + ii + '" title="削除">✕</button>'
       + '</div>').join("");
-    return '<div class="block" data-bi="' + bi + '">'
+    const nbars = b.items.reduce((s2, it) => s2 + Math.max(1, it.rep|0), 0);
+    const closed = !!b.closed;
+    return '<div class="block' + (closed ? " closed" : "") + '" data-bi="' + bi + '">'
       + '<div class="blockhead">'
       + '<button class="cue" data-cue="' + bi + '" title="ここから再生">▶</button>'
+      + '<button class="caret" data-bfold="' + bi + '" title="' + (closed ? "開く" : "閉じる") + '">'
+      + (closed ? "▸" : "▾") + '</button>'
       + '<input class="blockname" value="' + esc(b.name) + '" data-bname="' + bi + '">'
+      + '<span class="bsum">' + nbars + '小節</span>'
+      + '<span class="f">BPM</span>'
+      + '<input class="rep bbpm" type="number" step="0.5" min="20" max="400" placeholder="基本"'
+      + ' title="空欄なら上の基本BPMに従います" value="'
+      + (b.bpm ? String(+b.bpm) : "") + '" data-bbpm="' + bi + '">'
+      + '<button class="ibtn" data-bup="' + bi + '" title="このブロックを上へ">▲</button>'
+      + '<button class="ibtn" data-bdown="' + bi + '" title="このブロックを下へ">▼</button>'
       + '<button class="btn sm" data-badd="' + bi + '">＋小節</button>'
       + '<button class="btn sm" data-bdup="' + bi + '">ブロック複製</button>'
       + '<button class="btn sm ghost" data-bdel="' + bi + '">削除</button>'
-      + '</div><div class="bars">' + items + '</div></div>';
+      + '</div>'
+      + '<div class="blockhead bsync">'
+      + '<span class="f">1小節目の頭</span>'
+      + '<input class="rep bstart" type="number" step="0.001" min="0" placeholder="未設定" value="'
+      + (b.start != null ? (+b.start).toFixed(3) : "") + '" data-bstart="' + bi + '">'
+      + '<span class="f">秒</span>'
+      + '<button class="btn sm" data-bnow="' + bi + '" title="波形の再生位置をこのブロックの1小節目の頭にする">ここ</button>'
+      + '<button class="btn sm" data-bmap="' + bi + '">' + (recBlock === bi ? "記録をおわる" : "小節頭を記録") + '</button>'
+      + (b.map && b.map.length > 1 ? '<button class="btn sm ghost" data-bmapdel="' + bi + '">地図消す</button>' : "")
+      + '<span class="f">全' + barBeatList(bi).length + '小節'
+      + (b.map && b.map.length > 1 ? (" / 地図 " + b.map.length + "拍") : "") + '</span>'
+      + '</div>'
+      + '<div class="bars">' + items + '</div></div>';
   }).join("");
   S.blocks.forEach((b, bi) => b.items.forEach((it, ii) => {
     const s = box.querySelector('[data-sel="' + bi + ',' + ii + '"]');
     if (s) s.value = it.patId;
   }));
+  if (typeof fillBlockSelect === "function") fillBlockSelect();
 }
 
 function renderAll(){ renderGrid(); renderChips(); renderBlocks(); }
@@ -788,7 +1029,22 @@ function renderAll(){ renderGrid(); renderChips(); renderBlocks(); }
 /* ============================================================
    操作
    ============================================================ */
-document.getElementById("btnPlay").onclick = () => playing ? stop() : start(null);
+document.getElementById("btnPlay").onclick = () => {
+  if (recMode){ finishRec(); return; }
+  if (playing){ stop(); return; }
+  modeOverride = null;
+  start(null);
+};
+document.getElementById("btnPatPlay").onclick = () => {
+  if (recMode) return;
+  const wasSolo = playing && modeOverride === "pattern";
+  if (playing) stop();
+  if (wasSolo) return;
+  modeOverride = "pattern";
+  start(null);
+  const bp = document.getElementById("btnPatPlay");
+  bp.textContent = "■ 停止"; bp.classList.add("primary");
+};
 document.getElementById("bpmUp").onclick = () => setBpm(S.bpm + 1);
 document.getElementById("bpmDown").onclick = () => setBpm(S.bpm - 1);
 document.getElementById("songName").oninput = e => S.name = e.target.value;
@@ -885,6 +1141,10 @@ document.getElementById("btnShiftR").onclick = () => shift(1);
 document.getElementById("patChips").addEventListener("click", e => {
   const c = e.target.closest("[data-pat]"); if (!c) return;
   S.selPat = +c.dataset.pat; renderAll();
+  if (playing && modeOverride === "pattern"){
+    document.getElementById("btnPatPlay").click();
+    document.getElementById("btnPatPlay").click();
+  }
 });
 document.getElementById("btnNewPat").onclick = () => {
   const p = curPat();
@@ -906,9 +1166,30 @@ document.getElementById("btnDelPat").onclick = () => {
   S.selPat = Math.max(0, S.selPat - 1); renderAll();
 };
 
+document.getElementById("btnClearAlign").onclick = () => {
+  if (!confirm("すべてのブロックの開始秒と拍の地図を消します。よろしいですか？")) return;
+  if (recMode) finishRec();
+  S.blocks.forEach(b => { b.start = null; b.map = null; });
+  renderBlocks();
+  if (typeof syncRedraw === "function") syncRedraw();
+};
+document.getElementById("btnClearBlocks").onclick = () => {
+  if (!confirm("ブロックをすべて消して、1つだけの構成に戻します。よろしいですか？")) return;
+  if (playing) stop();
+  if (recMode) finishRec();
+  const p = curPat();
+  S.blocks = [{ name:"序", items: p ? [{patId:p.id, rep:1}] : [], start:null, map:null }];
+  renderBlocks();
+  if (typeof syncRedraw === "function") syncRedraw();
+};
 document.getElementById("btnNewBlock").onclick = () => {
   const p = curPat();
   S.blocks.push({ name:"ブロック " + (S.blocks.length + 1), items: p ? [{patId:p.id, rep:1}] : [] });
+  renderBlocks();
+};
+document.getElementById("btnFoldAll").onclick = () => {
+  const anyOpen = S.blocks.some(b => !b.closed);
+  S.blocks.forEach(b => { b.closed = anyOpen; });
   renderBlocks();
 };
 document.getElementById("blocks").addEventListener("click", e => {
@@ -921,6 +1202,15 @@ document.getElementById("blocks").addEventListener("click", e => {
     const c = JSON.parse(JSON.stringify(S.blocks[bi])); c.name += " 写";
     S.blocks.splice(bi + 1, 0, c); renderBlocks(); return; }
   if ((t = g("bdel"))){ S.blocks.splice(+t.dataset.bdel, 1); renderBlocks(); return; }
+  if ((t = g("bfold"))){ const bi = +t.dataset.bfold;
+    S.blocks[bi].closed = !S.blocks[bi].closed; renderBlocks(); return; }
+  if ((t = g("bup"))){ const bi = +t.dataset.bup;
+    if (bi > 0){ const a = S.blocks; [a[bi-1], a[bi]] = [a[bi], a[bi-1]]; }
+    renderBlocks(); return; }
+  if ((t = g("bdown"))){ const bi = +t.dataset.bdown;
+    const a = S.blocks;
+    if (bi < a.length - 1){ [a[bi+1], a[bi]] = [a[bi], a[bi+1]]; }
+    renderBlocks(); return; }
   if ((t = g("idup"))){ const [bi,ii] = t.dataset.idup.split(",").map(Number);
     S.blocks[bi].items.splice(ii + 1, 0, Object.assign({}, S.blocks[bi].items[ii]));
     renderBlocks(); return; }
@@ -929,6 +1219,25 @@ document.getElementById("blocks").addEventListener("click", e => {
   if ((t = g("ileft"))){ const [bi,ii] = t.dataset.ileft.split(",").map(Number);
     if (ii > 0){ const a = S.blocks[bi].items; [a[ii-1],a[ii]] = [a[ii],a[ii-1]]; }
     renderBlocks(); return; }
+  if ((t = g("bnow"))){
+    const bi = +t.dataset.bnow;
+    if (songBuf){
+      S.blocks[bi].start = Math.max(0, cursor);
+      renderBlocks(); syncRedraw();
+    }
+    return;
+  }
+  if ((t = g("bmap"))){
+    const bi = +t.dataset.bmap;
+    if (recMode && recBlock === bi) finishRec(); else startRec(bi);
+    return;
+  }
+  if ((t = g("bmapdel"))){
+    const bi = +t.dataset.bmapdel;
+    S.blocks[bi].map = null;
+    renderBlocks(); syncRedraw();
+    return;
+  }
   if ((t = g("iright"))){ const [bi,ii] = t.dataset.iright.split(",").map(Number);
     const a = S.blocks[bi].items;
     if (ii < a.length - 1){ [a[ii+1],a[ii]] = [a[ii],a[ii+1]]; }
@@ -936,7 +1245,19 @@ document.getElementById("blocks").addEventListener("click", e => {
 });
 document.getElementById("blocks").addEventListener("input", e => {
   const t = e.target;
-  if (t.dataset.bname != null){ S.blocks[+t.dataset.bname].name = t.value; }
+  if (t.dataset.bstart != null){
+    const bi = +t.dataset.bstart;
+    const v = parseFloat(t.value);
+    S.blocks[bi].start = (t.value === "" || isNaN(v)) ? null : Math.max(0, v);
+    syncRedraw();
+  }
+  else if (t.dataset.bname != null){ S.blocks[+t.dataset.bname].name = t.value; }
+  else if (t.dataset.bbpm != null){
+    const b = S.blocks[+t.dataset.bbpm];
+    const v = parseFloat(t.value);
+    b.bpm = (t.value.trim() === "" || isNaN(v) || v <= 0) ? null : Math.max(20, Math.min(400, v));
+    syncRedraw();
+  }
   else if (t.dataset.rep != null){
     const [bi,ii] = t.dataset.rep.split(",").map(Number);
     S.blocks[bi].items[ii].rep = Math.max(1, parseInt(t.value,10) || 1);
@@ -952,7 +1273,7 @@ document.getElementById("blocks").addEventListener("change", e => {
 
 document.addEventListener("keydown", e => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-  if (e.code === "Space"){ e.preventDefault(); playing ? stop() : start(null); }
+  if (e.code === "Space"){ e.preventDefault(); if (recMode) tapBeat(); else if (playing) stop(); else { modeOverride = null; start(null); } }
 });
 
 /* ============================================================
@@ -961,6 +1282,13 @@ document.addEventListener("keydown", e => {
 const DIVNAME = {2:"8分", 4:"16分", 6:"3連", 8:"32分"};
 const NAMEDIV = {"8分":2, "16分":4, "3連":6, "32分":8};
 
+function alignLine(){
+  return "#合わせ 先頭=" + songOffset.toFixed(3)
+    + " 映像ずれ=" + Math.round(videoShift * 1000)
+    + " 頭から=" + (document.getElementById("chkFromTop").checked ? 1 : 0)
+    + (songFileName ? " ファイル=" + songFileName : "");
+}
+
 function toText(){
   const rest = document.getElementById("selRest").value;
   const L = [];
@@ -968,6 +1296,8 @@ function toText(){
   L.push("#BPM " + S.bpm);
   L.push("#声 " + VOICES.map(v => v.key + "=" + v.name).join(" "));
   L.push("#休符 " + rest);
+  L.push(alignLine());
+  mapLines().forEach(x => L.push(x));
   S.patterns.forEach(p => {
     L.push("");
     L.push("#譜 " + p.name + " " + p.beats + "拍 " + DIVNAME[p.div]);
@@ -975,11 +1305,18 @@ function toText(){
   });
   S.blocks.forEach(b => {
     L.push("");
-    L.push("#構成 " + b.name);
+    L.push("#構成 " + b.name + (b.bpm ? " BPM=" + (+b.bpm) : "")
+      + (b.start != null ? " 開始=" + (+b.start).toFixed(3) : ""));
     b.items.forEach(it => {
       const p = patById(it.patId);
       L.push((p ? p.name : "?") + " ×" + it.rep);
     });
+    if (b.map && b.map.length > 1){
+      L.push("#地図 数=" + b.map.length);
+      for (let i = 0; i < b.map.length; i += 16){
+        L.push(b.map.slice(i, i + 16).map(t => t.toFixed(3)).join(" "));
+      }
+    }
   });
   return L.join("\n");
 }
@@ -988,6 +1325,8 @@ function toTsv(){
   const rows = [];
   rows.push(["#曲", S.name]);
   rows.push(["#BPM", S.bpm]);
+  rows.push([alignLine()]);
+  mapLines().forEach(x => rows.push([x]));
   S.patterns.forEach(p => {
     rows.push([]);
     rows.push(["#譜", p.name, p.beats + "拍", DIVNAME[p.div]]);
@@ -1002,11 +1341,17 @@ function toTsv(){
   });
   S.blocks.forEach(b => {
     rows.push([]);
-    rows.push(["#構成", b.name]);
+    rows.push(["#構成", b.name, b.start != null ? "開始=" + (+b.start).toFixed(3) : ""]);
     b.items.forEach(it => {
       const p = patById(it.patId);
       rows.push([p ? p.name : "?", "×" + it.rep]);
     });
+    if (b.map && b.map.length > 1){
+      rows.push(["#地図 数=" + b.map.length]);
+      for (let i = 0; i < b.map.length; i += 16){
+        rows.push([b.map.slice(i, i + 16).map(t => t.toFixed(3)).join(" ")]);
+      }
+    }
   });
   return rows.map(r => r.join("\t")).join("\n");
 }
@@ -1015,7 +1360,7 @@ function fromText(txt){
   const isTsv = txt.indexOf("\t") >= 0;
   const lines = txt.replace(/\r/g, "").split("\n");
   const st = { name:"読み込んだ曲", bpm:100, patterns:[], blocks:[], selPat:0,
-    muted: new Array(NV).fill(false) };
+    muted: new Array(NV).fill(false), align:null, map:[], mapOn:0 };
   let mode = null, cur = null, curBlock = null, rowV = 0;
 
   const finishPat = () => { if (cur){ st.patterns.push(cur); cur = null; } };
@@ -1027,7 +1372,30 @@ function fromText(txt){
       const cells = line.split("\t");
       const head = cells[0].trim();
       if (/^#曲/.test(head)){ finishPat(); st.name = (cells[1] || line.replace(/^#曲\s*/, "")).trim() || st.name; mode = null; continue; }
-      if (/^#BPM/i.test(head)){ finishPat(); st.bpm = parseInt((cells[1] || line.replace(/^#BPM\s*/i, "")), 10) || 100; mode = null; continue; }
+      if (/^#BPM/i.test(head)){ finishPat(); st.bpm = parseFloat((cells[1] || line.replace(/^#BPM\s*/i, ""))) || 100; mode = null; continue; }
+      if (/^#合わせ/.test(head)){
+        finishPat();
+        const body = (cells.length > 1 ? cells.slice(1).join(" ") : line.replace(/^#合わせ\s*/, ""));
+        const num = k => {
+          const m = body.match(new RegExp(k + "=(-?[0-9.]+)"));
+          return m ? parseFloat(m[1]) : null;
+        };
+        const mf = body.match(/ファイル=(.*)$/);
+        st.align = {
+          offset: num("先頭"),
+          vshift: num("映像ずれ"),
+          fromTop: num("頭から"),
+          file: mf ? mf[1].trim() : null
+        };
+        mode = null; continue;
+      }
+      if (/^#拍地図/.test(head)){
+        finishPat();
+        const m = (cells.length > 1 ? cells.join(" ") : line).match(/使う=([01])/);
+        st.mapOn = m ? +m[1] : 1;
+        st.map = [];
+        mode = "map"; continue;
+      }
       if (/^#声/.test(head) || /^#休符/.test(head)){ continue; }
       if (/^#譜/.test(head)){
         finishPat();
@@ -1048,10 +1416,29 @@ function fromText(txt){
       }
       if (/^#構成/.test(head)){
         finishPat();
-        const nm = cells.length > 1 ? (cells[1]||"").trim() : line.replace(/^#構成\s*/, "").trim();
-        curBlock = { name: nm || ("ブロック " + (st.blocks.length+1)), items:[] };
+        const whole = (cells.length > 1 ? cells.slice(1).join(" ") : line.replace(/^#構成\s*/, ""));
+        const ms = whole.match(/開始=(-?[0-9.]+)/);
+        const mb = whole.match(/BPM=([0-9.]+)/i);
+        const nm = whole.replace(/開始=(-?[0-9.]+)/, "").replace(/BPM=([0-9.]+)/i, "").trim();
+        curBlock = { name: nm || ("ブロック " + (st.blocks.length+1)), items:[],
+          bpm: mb ? parseFloat(mb[1]) : null,
+          start: ms ? parseFloat(ms[1]) : null, map: null };
         st.blocks.push(curBlock); mode = "block"; continue;
       }
+      if (/^#地図/.test(head)){
+        if (curBlock){ curBlock.map = []; mode = "bmap"; }
+        continue;
+      }
+      continue;
+    }
+
+    if (mode === "bmap" && curBlock){
+      line.split(/\s+/).forEach(x => { const v = parseFloat(x); if (!isNaN(v)) curBlock.map.push(v); });
+      continue;
+    }
+
+    if (mode === "map"){
+      line.split(/\s+/).forEach(x => { const v = parseFloat(x); if (!isNaN(v)) st.map.push(v); });
       continue;
     }
 
@@ -1125,6 +1512,14 @@ function applyText(t){
   document.getElementById("songName").value = S.name;
   setBpm(S.bpm);
   renderAll();
+  if (st.align) applyAlign(st.align);
+  if (st.map && st.map.length > 1){
+    beatMap = st.map.slice().sort((a, b) => a - b);
+    mapOn = !!st.mapOn;
+  } else {
+    beatMap = null; mapOn = false;
+  }
+  updateMapUI(); syncRedraw();
 }
 document.getElementById("btnImport").onclick = () => {
   const t = document.getElementById("io").value;
@@ -1157,9 +1552,9 @@ document.getElementById("fileInput").onchange = e => {
    ============================================================ */
 function allBars(){
   const out = [];
-  S.blocks.forEach(b => b.items.forEach(it => {
+  S.blocks.forEach((b, bi) => b.items.forEach(it => {
     const rep = Math.max(1, it.rep|0);
-    for (let r = 0; r < rep; r++) if (patById(it.patId)) out.push(it.patId);
+    for (let r = 0; r < rep; r++) if (patById(it.patId)) out.push({id:it.patId, bpm:bpmOfBlock(bi)});
   }));
   return out;
 }
@@ -1170,27 +1565,28 @@ async function renderMix(){
   let bars;
   if (mode === "song"){
     bars = allBars();
-    if (!bars.length){ const p = curPat(); if (p) bars = [p.id]; }
+    if (!bars.length){ const p = curPat(); if (p) bars = [{id:p.id, bpm:S.bpm}]; }
   } else {
     const p = curPat(); if (!p) throw new Error("パターンがありません。");
-    bars = new Array(parseInt(mode,10)).fill(p.id);
+    bars = new Array(parseInt(mode,10)).fill({id:p.id, bpm:S.bpm});
   }
   if (!bars.length) throw new Error("書き出す小節がありません。");
 
-  const spb = 60 / S.bpm;
-  const first = patById(bars[0]);
+  const first = patById(bars[0].id);
   const doCount = document.getElementById("chkCount").checked;
   const doGuide = document.getElementById("chkGuide").checked;
   const countN = doCount ? first.beats : 0;
+  const spb0 = 60 / bars[0].bpm;
 
-  let dur = countN * spb + 2.0;   // 末尾の余韻ぶん
-  bars.forEach(id => { const p = patById(id); dur += p.beats * spb; });
+  let dur = countN * spb0 + 2.0;   // 末尾の余韻ぶん
+  bars.forEach(bar => { const p = patById(bar.id); dur += p.beats * (60 / bar.bpm); });
 
   const RATE = 44100;
   const off = new OfflineAudioContext(1, Math.ceil(dur * RATE), RATE);
 
   // hit() などが参照するコンテキストを一時的に差し替える
   const keep = { AC, master, noiseBuf };
+  rendering = true;
   AC = off;
   master = off.createGain(); master.gain.value = 0.9; master.connect(off.destination);
   const nlen = Math.floor(RATE * 0.5);
@@ -1201,10 +1597,10 @@ async function renderMix(){
   let rendered;
   try {
     let t = 0.05;
-    for (let i = 0; i < countN; i++){ countClick(t, i === 0); t += spb; }
-    bars.forEach(id => {
-      const p = patById(id);
-      const n = stepsOf(p), sd = spb / p.div;
+    for (let i = 0; i < countN; i++){ countClick(t, i === 0); t += spb0; }
+    bars.forEach(bar => {
+      const p = patById(bar.id);
+      const n = stepsOf(p), sd = (60 / bar.bpm) / p.div;
       for (let s = 0; s < n; s++){
         if (doGuide && s % p.div === 0) countClick(t, s === 0, true);
         for (let v = 0; v < NV; v++){ const g = p.grid[v][s]; if (g) hit(v, t, g === 2); }
@@ -1214,6 +1610,7 @@ async function renderMix(){
     rendered = off.startRendering();
   } finally {
     AC = keep.AC; master = keep.master; noiseBuf = keep.noiseBuf;
+    rendering = false;
   }
   return rendered;
 }
@@ -1299,7 +1696,7 @@ document.getElementById("btnMp3").onclick = async () => {
 /* ============================================================
    自動保存（ブラウザ内に保存）
    ============================================================ */
-const SKEY = "taiko-trainer-v1";
+const SKEY = "taiko-mix-v1";
 const SHARED = new URLSearchParams(location.search).get("song");
 let sharedMode = false;   // 共有URLで開いているあいだは自分の保存に触れない
 let lastSaved = "";
@@ -1315,7 +1712,17 @@ function settingsSnapshot(){
     rest: document.getElementById("selRest").value,
     soft: document.getElementById("softRange").value,
     follow: document.getElementById("chkFollow").checked,
-    pin: document.getElementById("scoreSec").classList.contains("pinned")
+    pin: document.getElementById("scoreSec").classList.contains("pinned"),
+    syncMode: document.getElementById("chkSyncMode").checked,
+    sync: document.getElementById("chkSync").checked,
+    fromTop: document.getElementById("chkFromTop").checked,
+    offset: songOffset,
+    vshift: Math.round(videoShift * 1000),
+    songVol: Math.round(songVol * 100),
+    taikoVol: Math.round(taikoVol * 100),
+    file: songFileName,
+    map: beatMap ? beatMap.map(t => +t.toFixed(3)) : null,
+    mapOn: mapOn
   };
 }
 function serialize(){
@@ -1376,6 +1783,32 @@ function restore(){
       softVol = (+st.soft) / 100;
       document.getElementById("softVal").textContent = st.soft + "%";
     }
+    if (st.syncMode != null) document.getElementById("chkSyncMode").checked = !!st.syncMode;
+    if (st.sync != null) document.getElementById("chkSync").checked = !!st.sync;
+    if (st.fromTop != null) document.getElementById("chkFromTop").checked = !!st.fromTop;
+    if (st.offset != null){ songOffset = +st.offset || 0; document.getElementById("offNum").value = songOffset.toFixed(3); }
+    if (st.vshift != null){
+      videoShift = (+st.vshift || 0) / 1000;
+      document.getElementById("vshift").value = Math.round(videoShift * 1000);
+      document.getElementById("vshiftVal").textContent = Math.round(videoShift * 1000) + " ms";
+    }
+    if (st.songVol != null){
+      songVol = (+st.songVol) / 100;
+      document.getElementById("songVolRange").value = st.songVol;
+      document.getElementById("songVolVal").textContent = st.songVol + "%";
+    }
+    if (st.taikoVol != null){
+      taikoVol = (+st.taikoVol) / 100;
+      document.getElementById("taikoVolRange").value = st.taikoVol;
+      document.getElementById("taikoVolVal").textContent = st.taikoVol + "%";
+    }
+    if (st.map && st.map.length > 1){ beatMap = st.map.slice(); mapOn = !!st.mapOn; }
+    if (st.file){
+      songFileName = st.file;
+      document.getElementById("songStat").textContent = "\u300c" + st.file + "\u300d\u3092\u9078\u3093\u3067\u304f\u3060\u3055\u3044";
+      document.getElementById("syncBody").style.display = "";
+    }
+    applyVols();
     document.getElementById("songName").value = S.name;
     return true;
   } catch (e){ return false; }
@@ -1394,20 +1827,741 @@ document.getElementById("btnReset").onclick = () => {
 };
 
 /* ============================================================
-   共有（songs/○○.txt を読み込む）
+   曲に合わせる（音源・動画の同時再生）
+   ============================================================ */
+var songBuf = null;        // デコードした曲の音声
+var songGain = null;       // 曲の音量
+var songSrc = null;        // 再生中のノード
+var songURL = null;        // 動画表示用のURL
+var hasVideo = false;
+var songT0 = 0;            // 曲を鳴らし始めた時刻（AudioContext）
+var songSeekAt = 0;        // そのとき曲のどこから始めたか（秒）
+var songOffset = 0;        // 1小節目の頭（秒）
+var videoShift = 0;        // 映像のずれ補正（秒）
+var songFileName = "";    // 合わせていた曲のファイル名（中身は保存しない）
+var songVol = 0.9, taikoVol = 0.9;
+var songMuted = false, taikoMuted = false;
+var peaks = null;          // 波形の山谷
+var waveCache = null, waveW = 0, waveH = 92, waveDpr = 1;
+var tapTimes = [];
+var cursor = 0;            // 波形の赤い線＝再生位置（秒）
+var previewOn = false;     // 曲だけ再生中
+const ZOOM_SPAN = 2.0;     // 拡大表示の幅（秒）
+
+function syncModeOn(){
+  const m = document.getElementById("chkSyncMode");
+  return !!m && m.checked;
+}
+function syncActive(){
+  const c = document.getElementById("chkSync");
+  return syncModeOn() && !!songBuf && !!c && c.checked;
+}
+/* 同期を使うかどうかでUIを丸ごと出し入れする */
+function applySyncMode(){
+  const on = syncModeOn();
+  document.getElementById("syncTop").style.display = on ? "" : "none";
+  document.getElementById("syncOffNote").style.display = on ? "none" : "";
+  document.body.classList.toggle("nosync", !on);
+  if (!on && playing && songSrc) stopSong();
+  if (typeof updateTransport === "function") updateTransport();
+}
+function fmtT(s){
+  s = Math.max(0, Math.round(s));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+/* 小節線を引くための拍数：構成の先頭の譜面を使う */
+function alignPat(){
+  for (const b of S.blocks){
+    for (const it of b.items){ const p = patById(it.patId); if (p) return p; }
+  }
+  return curPat();
+}
+function barSec(){
+  const p = alignPat();
+  return (60 / S.bpm) * (p ? p.beats : 4);
+}
+
+/* ---------- 音量 ---------- */
+function applyVols(){
+  if (songGain) songGain.gain.value = songMuted ? 0 : songVol;
+  if (master && !rendering) master.gain.value = taikoMuted ? 0 : taikoVol;
+}
+
+/* ---------- 再生 ---------- */
+function startSong(when, seek){
+  if (!songBuf) return;
+  stopSong();
+  songSrc = AC.createBufferSource();
+  songSrc.buffer = songBuf;
+  songSrc.connect(songGain);
+  songSrc.start(when, Math.min(seek, Math.max(0, songBuf.duration - 0.05)));
+  songT0 = when; songSeekAt = seek;
+  applyVols();
+  const v = document.getElementById("vid");
+  if (hasVideo && v && v.src){
+    try { v.currentTime = seek + videoShift; } catch (e){}
+    const wait = Math.max(0, (when - AC.currentTime) * 1000);
+    setTimeout(() => { if (playing) v.play().catch(() => {}); }, wait);
+  }
+}
+function stopSong(){
+  if (songSrc){
+    songSrc.onended = null;
+    try { songSrc.stop(); } catch (e){}
+    try { songSrc.disconnect(); } catch (e){}
+    songSrc = null;
+  }
+  const v = document.getElementById("vid");
+  if (v && !v.paused) v.pause();
+  drawPlayhead(cursor);
+}
+function syncTick(){
+  if (!songBuf || !songSrc) return;
+  const pos = songSeekAt + (AC.currentTime - songT0);
+  cursor = pos;
+  drawPlayhead(pos);
+  const v = document.getElementById("vid");
+  if (hasVideo && v && !v.paused){
+    const want = pos + videoShift;
+    if (want >= 0 && want < songBuf.duration && Math.abs(v.currentTime - want) > 0.12){
+      try { v.currentTime = want; } catch (e){}
+    }
+  }
+}
+
+/* ---------- 曲だけ再生（頭出し用） ---------- */
+function fmtMs(t){
+  t = Math.max(0, t);
+  const m = Math.floor(t / 60), s = Math.floor(t % 60);
+  const ms = Math.round((t - Math.floor(t)) * 1000);
+  return m + ":" + String(s).padStart(2, "0") + "." + String(ms).padStart(3, "0");
+}
+function updateTransport(){
+  const b = document.getElementById("curTime");
+  if (b) b.textContent = fmtMs(cursor);
+  const p = document.getElementById("btnPrev");
+  if (p) p.textContent = previewOn ? "停止" : "曲だけ再生";
+}
+function setCursor(t, restart){
+  if (!songBuf) return;
+  cursor = Math.max(0, Math.min(songBuf.duration, t));
+  if (previewOn && restart !== false){ previewPlay(); return; }
+  drawPlayhead(cursor); drawZoom(); updateTransport();
+}
+function previewPlay(){
+  if (!songBuf) return;
+  initAudio();
+  if (AC.state === "suspended") AC.resume();
+  if (playing) stop();
+  if (recMode) finishRec();
+  previewOn = true;
+  startSong(AC.currentTime + 0.1, Math.min(cursor, Math.max(0, songBuf.duration - 0.05)));
+  if (songSrc) songSrc.onended = () => { if (previewOn) previewStop(); };
+  updateTransport();
+  requestAnimationFrame(previewLoop);
+}
+function previewStop(){
+  previewOn = false;
+  stopSong();
+  updateTransport();
+  drawZoom();
+}
+let zoomTick = 0;
+function previewLoop(){
+  if (!previewOn) return;
+  syncTick();
+  updateTransport();
+  if ((zoomTick++ % 6) === 0) drawZoom();
+  requestAnimationFrame(previewLoop);
+}
+function fillBlockSelect(){
+  const sel = document.getElementById("selBlockSet");
+  if (!sel) return;
+  const keep = sel.value;
+  sel.innerHTML = S.blocks.map((b, i) =>
+    '<option value="' + i + '">' + esc(b.name) + '</option>').join("");
+  if (keep !== "" && +keep < S.blocks.length) sel.value = keep;
+}
+
+/* ---------- 波形 ---------- */
+function fitCanvas(c, h){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = c.clientWidth || 600;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+function buildPeaks(){
+  peaks = null;
+  if (!songBuf) return;
+  const N = 1600;
+  const ch = songBuf.getChannelData(0);
+  const step = Math.max(1, Math.floor(ch.length / N));
+  const p = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++){
+    const s = i * step, e = Math.min(ch.length, s + step);
+    let mn = 0, mx = 0;
+    for (let j = s; j < e; j++){ const v = ch[j]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    p[i*2] = mn; p[i*2+1] = mx;
+  }
+  peaks = p;
+}
+function drawWaveStatic(){
+  const c = document.getElementById("wave");
+  if (!c) return;
+  const H = 92;
+  const ctx = fitCanvas(c, H);
+  const W = c.clientWidth || 600;
+  waveW = W; waveH = H; waveDpr = Math.min(2, window.devicePixelRatio || 1);
+  ctx.clearRect(0, 0, W, H);
+  if (!songBuf || !peaks){ waveCache = null; return; }
+  const mid = H / 2, dur = songBuf.duration, N = peaks.length / 2, bw = Math.max(1, W / N);
+  ctx.fillStyle = "#3E5B80";
+  for (let i = 0; i < N; i++){
+    const x = i * W / N;
+    const y1 = mid - peaks[i*2+1] * mid * 0.92;
+    const y2 = mid - peaks[i*2] * mid * 0.92;
+    ctx.fillRect(x, y1, bw, Math.max(1, y2 - y1));
+  }
+  const bars = barTimes(dur);
+  if (bars.length > 1){
+    const px = (bars[1] - bars[0]) * W / dur;
+    const every = (px > 0 && px < 6) ? Math.ceil(6 / px) : 1;
+    ctx.strokeStyle = mapOn && beatMap ? "rgba(79,179,165,.5)" : "rgba(255,243,208,.32)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < bars.length; i++){
+      if (bars[i] < 0 || i % every) continue;
+      const x = Math.round(bars[i] * W / dur) + 0.5;
+      ctx.moveTo(x, 0); ctx.lineTo(x, H);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#E0A32E"; ctx.lineWidth = 2;
+  S.blocks.forEach((b, bi) => {
+    const a = blockAnchor(bi);
+    if (a == null || a < 0 || a > dur) return;
+    const x = Math.round(a * W / dur) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  });
+  const ox = Math.round(songOffset * W / dur) + 0.5;
+  ctx.strokeStyle = "rgba(237,231,218,.45)"; ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(ox, H); ctx.stroke();
+  ctx.setLineDash([]);
+  waveCache = document.createElement("canvas");
+  waveCache.width = c.width; waveCache.height = c.height;
+  waveCache.getContext("2d").drawImage(c, 0, 0);
+}
+function drawPlayhead(pos){
+  const c = document.getElementById("wave");
+  if (!c || !waveCache || !songBuf) return;
+  const ctx = c.getContext("2d");
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(waveCache, 0, 0);
+  ctx.restore();
+  if (pos < 0 || pos > songBuf.duration) return;
+  const x = Math.round(pos * waveW / songBuf.duration) + 0.5;
+  ctx.strokeStyle = "#E24A2B"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, waveH); ctx.stroke();
+}
+function drawZoom(){
+  const c = document.getElementById("zoom");
+  if (!c) return;
+  const H = 64;
+  const ctx = fitCanvas(c, H);
+  const W = c.clientWidth || 600;
+  ctx.clearRect(0, 0, W, H);
+  if (!songBuf) return;
+  const t0 = cursor - ZOOM_SPAN / 2;
+  const ch = songBuf.getChannelData(0), rate = songBuf.sampleRate, mid = H / 2;
+  const N = Math.min(W, 700), bw = Math.max(1, W / N);
+  ctx.fillStyle = "#4E7099";
+  for (let i = 0; i < N; i++){
+    let s = Math.floor((t0 + ZOOM_SPAN * i / N) * rate);
+    let e = Math.floor((t0 + ZOOM_SPAN * (i + 1) / N) * rate);
+    if (e <= 0 || s >= ch.length) continue;
+    s = Math.max(0, s); e = Math.min(ch.length, e);
+    if (s >= e) continue;
+    let mn = 0, mx = 0;
+    for (let j = s; j < e; j++){ const v = ch[j]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    ctx.fillRect(i * W / N, mid - mx * mid * 0.9, bw, Math.max(1, (mx - mn) * mid * 0.9));
+  }
+  ctx.strokeStyle = mapOn && beatMap ? "rgba(79,179,165,.45)" : "rgba(255,243,208,.22)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (mapOn && beatMap && beatMap.length > 1){
+    for (let i = 0; i < beatMap.length; i++){
+      const t = beatMap[i];
+      if (t < t0) continue;
+      if (t > t0 + ZOOM_SPAN) break;
+      const x = Math.round((t - t0) / ZOOM_SPAN * W) + 0.5;
+      ctx.moveTo(x, 0); ctx.lineTo(x, H);
+    }
+  } else {
+    const beat = 60 / S.bpm;
+    for (let k = -40; k <= 40; k++){
+      const t = songOffset + k * beat;
+      if (t < t0 || t > t0 + ZOOM_SPAN) continue;
+      const x = Math.round((t - t0) / ZOOM_SPAN * W) + 0.5;
+      ctx.moveTo(x, 0); ctx.lineTo(x, H);
+    }
+  }
+  ctx.stroke();
+  // ブロックの頭
+  ctx.strokeStyle = "#E0A32E"; ctx.lineWidth = 2;
+  S.blocks.forEach((b, bi) => {
+    const a = blockAnchor(bi);
+    if (a == null || a < t0 || a > t0 + ZOOM_SPAN) return;
+    const x = Math.round((a - t0) / ZOOM_SPAN * W) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  });
+  ctx.strokeStyle = "#E24A2B"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+}
+function syncRedraw(){
+  if (!songBuf) return;
+  drawWaveStatic(); drawZoom();
+}
+function setSongOffset(v){
+  if (!songBuf) { songOffset = Math.max(0, v || 0); }
+  else { songOffset = Math.max(0, Math.min(songBuf.duration, v || 0)); }
+  document.getElementById("offNum").value = songOffset.toFixed(3);
+  syncRedraw();
+}
+
+/* ---------- 拍の地図 ---------- */
+var beatMap = null;        // 拍ごとの秒（昇順）
+var mapOn = false;         // 地図を使うかどうか
+var recMode = false;       // タップ記録中
+var recTaps = [];
+
+function mapActive(){
+  return syncActive() && mapOn && beatMap && beatMap.length > 1;
+}
+function mapAvgBpm(){
+  if (!beatMap || beatMap.length < 2) return 0;
+  return 60 * (beatMap.length - 1) / (beatMap[beatMap.length - 1] - beatMap[0]);
+}
+/* ---------- ブロックごとの合わせ ---------- */
+var recBlock = -1;         // 記録中のブロック（-1 は曲全体）
+
+function blockAnchor(bi){
+  const b = S.blocks[bi];
+  if (!b) return null;
+  if (b.map && b.map.length > 1) return b.map[0];
+  if (b.start != null && !isNaN(b.start)) return +b.start;
+  return null;
+}
+/* そのブロックの頭から beat 拍目は、曲の中の何秒か */
+function blockBeatSec(bi, beat){
+  const b = S.blocks[bi];
+  if (!b) return null;
+  const m = b.map;
+  if (m && m.length > 1){
+    if (beat <= 0) return m[0] + beat * (m[1] - m[0]);
+    const i = Math.floor(beat);
+    if (i >= m.length - 1){
+      const d = m[m.length - 1] - m[m.length - 2];
+      return m[m.length - 1] + (beat - (m.length - 1)) * d;
+    }
+    return m[i] + (m[i + 1] - m[i]) * (beat - i);
+  }
+  if (b.start != null && !isNaN(b.start)) return (+b.start) + beat * (60 / bpmOfBlock(bi));
+  return null;
+}
+/* 次の1音は曲の中の何秒か（ブロックの指定 → 曲全体の地図 → なし） */
+function stepSongSec(node, bBeat, aBeat){
+  if (node.blockIdx >= 0){
+    const s = blockBeatSec(node.blockIdx, bBeat);
+    if (s != null) return s;
+  }
+  if (mapOn && beatMap && beatMap.length > 1) return beatTime(aBeat);
+  return null;
+}
+function firstPatOfBlock(bi){
+  const b = S.blocks[bi];
+  if (b) for (const it of b.items){ const p = patById(it.patId); if (p) return p; }
+  return alignPat();
+}
+
+/* 拍番号（小数可）→ 曲の中の秒 */
+function beatTime(b){
+  const m = beatMap;
+  if (!m || m.length < 2) return songOffset + b * (60 / S.bpm);
+  if (b <= 0) return m[0] + b * (m[1] - m[0]);
+  const i = Math.floor(b);
+  if (i >= m.length - 1){
+    const d = m[m.length - 1] - m[m.length - 2];
+    return m[m.length - 1] + (b - (m.length - 1)) * d;
+  }
+  return m[i] + (m[i + 1] - m[i]) * (b - i);
+}
+/* 拍番号 → AudioContext の時刻 */
+function songClock(b){
+  return songT0 - songSeekAt + beatTime(b);
+}
+/* 小節線を引く位置 */
+function barTimes(dur){
+  const out = [];
+  const p = alignPat();
+  const beats = p ? p.beats : 4;
+  if (S.blocks.some((b, i) => blockAnchor(i) != null)){
+    S.blocks.forEach((b, bi) => {
+      if (blockAnchor(bi) == null) return;
+      let beat = 0;
+      b.items.forEach(it => {
+        const q = patById(it.patId); if (!q) return;
+        const rep = Math.max(1, it.rep | 0);
+        for (let r = 0; r < rep; r++){
+          const s = blockBeatSec(bi, beat);
+          if (s != null && s >= 0 && s <= dur) out.push(s);
+          beat += q.beats;
+        }
+      });
+      const e = blockBeatSec(bi, beat);
+      if (e != null && e >= 0 && e <= dur) out.push(e);
+    });
+    out.sort((x, y) => x - y);
+    return out;
+  }
+  if (mapOn && beatMap && beatMap.length > 1){
+    for (let i = 0; i < beatMap.length; i += beats) out.push(beatMap[i]);
+    const d = (beatMap[beatMap.length - 1] - beatMap[0]) / (beatMap.length - 1) * beats;
+    if (d > 0.05 && out.length){
+      for (let t = out[out.length - 1] + d; t <= dur; t += d) out.push(t);
+    }
+  } else {
+    const bs = barSec();
+    if (bs > 0.02) for (let t = songOffset; t <= dur; t += bs) if (t >= 0) out.push(t);
+  }
+  return out;
+}
+/* タップした時刻を近くの打点に吸い寄せる */
+function snapTime(t){
+  if (!songBuf) return t;
+  const ch = songBuf.getChannelData(0), rate = songBuf.sampleRate;
+  const c = Math.round(t * rate), win = Math.round(0.06 * rate);
+  const s = Math.max(0, c - win), e = Math.min(ch.length, c + win);
+  const hop = Math.max(1, Math.round(rate * 0.002));
+  let prev = 0, first = true, best = t, bestD = 0;
+  for (let i = s; i + hop <= e; i += hop){
+    let sum = 0;
+    for (let j = i; j < i + hop; j++) sum += Math.abs(ch[j]);
+    const env = sum / hop;
+    if (!first && env - prev > bestD){ bestD = env - prev; best = i / rate; }
+    prev = env; first = false;
+  }
+  return bestD > 0 ? best : t;
+}
+function updateMapUI(){
+  const has = !!(beatMap && beatMap.length > 1);
+  document.getElementById("mapStat").textContent = recMode
+    ? ("記録中… " + recTaps.length + (recBlock >= 0 ? " 小節" : " 回"))
+    : (has ? ("地図：" + beatMap.length + "拍 / 平均 " + mapAvgBpm().toFixed(1) + " BPM")
+           : "地図はまだありません");
+  document.getElementById("btnRec").textContent = recMode ? "記録をおわる" : "タップ記録をはじめる";
+  const pad = document.getElementById("padTap");
+  pad.style.display = recMode ? "" : "none";
+  pad.classList.toggle("on", recMode);
+  if (recBlock >= 0 && S.blocks[recBlock]){
+    const total = barBeatList(recBlock).length;
+    pad.textContent = "「" + S.blocks[recBlock].name + "」1小節目の頭からタップ　"
+      + recTaps.length + " / " + total + " 小節";
+  } else {
+    pad.textContent = "拍をタップ（スペースキーでも）　" + recTaps.length + " 回";
+  }
+  const cm = document.getElementById("chkMap");
+  cm.checked = mapOn && has;
+  cm.disabled = !has;
+}
+function startRec(bi){
+  if (!songBuf) return;
+  if (recMode) finishRec();
+  if (playing) stop();
+  stopSong();
+  initAudio();
+  if (AC.state === "suspended") AC.resume();
+  recBlock = (bi == null) ? -1 : bi;
+  recTaps = []; recMode = true;
+  let from = 0;
+  if (recBlock >= 0){
+    const a = blockAnchor(recBlock);
+    from = Math.max(0, (a != null ? a : songOffset) - 1.0);
+  }
+  cursor = from;
+  updateMapUI(); renderBlocks();
+  const t0 = AC.currentTime + 0.3;
+  startSong(t0, from);
+  if (songSrc) songSrc.onended = () => { if (recMode) finishRec(); };
+  requestAnimationFrame(recLoop);
+}
+function recLoop(){
+  if (!recMode) return;
+  syncTick();
+  requestAnimationFrame(recLoop);
+}
+function tapBeat(){
+  if (!recMode || !songSrc) return;
+  const adj = (parseFloat(document.getElementById("tapAdj").value) || 0) / 1000;
+  const t = songSeekAt + (AC.currentTime - songT0) - adj;
+  if (t >= 0) recTaps.push(t);
+  updateMapUI();
+}
+function finishRec(){
+  if (!recMode) return;
+  recMode = false;
+  stopSong();
+  let taps = recTaps.slice().sort((a, b) => a - b);
+  if (document.getElementById("chkSnap").checked) taps = taps.map(snapTime);
+  if (recBlock >= 0){
+    // ブロックの記録は小節の頭だけ。あいだの拍はその小節の拍数で割り振る
+    const p = firstPatOfBlock(recBlock);
+    taps = expandByBars(taps, barBeatList(recBlock), p ? p.beats : 4);
+  } else if (document.getElementById("selUnit").value === "bar"){
+    const p = alignPat();
+    taps = expandBars(taps, p ? p.beats : 4);
+  }
+  if (taps.length > 1){
+    if (recBlock >= 0){
+      S.blocks[recBlock].map = taps;
+      S.blocks[recBlock].start = taps[0];
+    } else {
+      beatMap = taps;
+      mapOn = true;
+      setSongOffset(beatMap[0]);
+    }
+  }
+  recBlock = -1;
+  updateMapUI(); renderBlocks();
+  syncRedraw();
+}
+/* ブロックの小節ごとの拍数 */
+function barBeatList(bi){
+  const out = [];
+  const b = S.blocks[bi];
+  if (!b) return out;
+  b.items.forEach(it => {
+    const p = patById(it.patId); if (!p) return;
+    const rep = Math.max(1, it.rep | 0);
+    for (let r = 0; r < rep; r++) out.push(p.beats);
+  });
+  return out;
+}
+/* 小節の頭のタップを、拍ごとの地図に広げる */
+function expandByBars(taps, beatsList, fallback){
+  if (taps.length < 2) return taps;
+  const out = [];
+  for (let i = 0; i < taps.length - 1; i++){
+    const nb = beatsList[i] || fallback;
+    const step = (taps[i + 1] - taps[i]) / nb;
+    for (let k = 0; k < nb; k++) out.push(taps[i] + step * k);
+  }
+  const li = taps.length - 1;
+  const nb = beatsList[li] || fallback;
+  const prev = (taps[li] - taps[li - 1]) / (beatsList[li - 1] || fallback);
+  for (let k = 0; k < nb; k++) out.push(taps[li] + prev * k);
+  return out;
+}
+function expandBars(taps, beats){
+  const out = [];
+  if (taps.length < 2) return taps;
+  for (let i = 0; i < taps.length - 1; i++){
+    const step = (taps[i + 1] - taps[i]) / beats;
+    for (let k = 0; k < beats; k++) out.push(taps[i] + step * k);
+  }
+  const last = (taps[taps.length - 1] - taps[taps.length - 2]) / beats;
+  for (let k = 0; k < beats; k++) out.push(taps[taps.length - 1] + last * k);
+  return out;
+}
+function mapLines(){
+  if (!beatMap || beatMap.length < 2) return [];
+  const out = ["#拍地図 数=" + beatMap.length + " 使う=" + (mapOn ? 1 : 0)];
+  for (let i = 0; i < beatMap.length; i += 16){
+    out.push(beatMap.slice(i, i + 16).map(t => t.toFixed(3)).join(" "));
+  }
+  return out;
+}
+
+document.getElementById("btnRec").onclick = () => (recMode && recBlock < 0) ? finishRec() : startRec(null);
+document.getElementById("padTap").onclick = tapBeat;
+document.getElementById("btnUndoTap").onclick = () => {
+  if (recMode){ recTaps.pop(); updateMapUI(); return; }
+  if (beatMap && beatMap.length > 2){ beatMap.pop(); updateMapUI(); syncRedraw(); }
+};
+document.getElementById("btnClearMap").onclick = () => {
+  beatMap = null; mapOn = false; updateMapUI(); syncRedraw();
+};
+document.getElementById("chkMap").onchange = e => {
+  mapOn = e.target.checked; syncRedraw();
+};
+
+/* ---------- テキストから合わせ情報を受け取る ---------- */
+function applyAlign(a){
+  if (a.offset != null && !isNaN(a.offset)) setSongOffset(a.offset);
+  if (a.vshift != null && !isNaN(a.vshift)){
+    const ms = Math.round(a.vshift);
+    videoShift = ms / 1000;
+    document.getElementById("vshift").value = ms;
+    document.getElementById("vshiftVal").textContent = ms + " ms";
+  }
+  if (a.fromTop != null) document.getElementById("chkFromTop").checked = !!a.fromTop;
+  if (a.file){
+    songFileName = a.file;
+    if (!songBuf) document.getElementById("songStat").textContent = "\u300c" + a.file + "\u300d\u3092\u9078\u3093\u3067\u304f\u3060\u3055\u3044";
+  }
+}
+
+/* ---------- 読み込み ---------- */
+async function loadSong(file){
+  const st = document.getElementById("songStat");
+  initAudio();
+  if (AC.state === "suspended"){ try { await AC.resume(); } catch (e){} }
+  st.textContent = "読み込み中…";
+  try {
+    const ab = await file.arrayBuffer();
+    const buf = await AC.decodeAudioData(ab);
+    if (playing) stop();
+    stopSong();
+    songBuf = buf;
+    songFileName = file.name;
+    hasVideo = /^video\//.test(file.type) || /\.(mp4|m4v|webm|mov|mkv|avi)$/i.test(file.name);
+    if (songURL) URL.revokeObjectURL(songURL);
+    songURL = URL.createObjectURL(file);
+    const v = document.getElementById("vid");
+    if (hasVideo){
+      v.src = songURL; v.style.display = "block";
+      document.getElementById("vidCard").style.display = "";
+    } else {
+      v.removeAttribute("src"); v.style.display = "none";
+      document.getElementById("vidCard").style.display = "none";
+    }
+    buildPeaks();
+    document.getElementById("syncBody").style.display = "";
+    document.getElementById("chkSyncMode").checked = true;
+    applySyncMode();
+    document.getElementById("chkSync").checked = true;
+    setSongOffset(Math.min(songOffset, buf.duration));
+    st.textContent = file.name + "（" + fmtT(buf.duration) + "）";
+  } catch (err){
+    st.textContent = "この形式は読み込めませんでした。MP3 / M4A / WAV / MP4 などをお試しください。";
+  }
+}
+function clearSong(){
+  if (playing) stop();
+  stopSong();
+  songBuf = null; peaks = null; waveCache = null; hasVideo = false;
+  const v = document.getElementById("vid");
+  v.removeAttribute("src"); v.style.display = "none";
+  document.getElementById("vidCard").style.display = "none";
+  if (songURL){ URL.revokeObjectURL(songURL); songURL = null; }
+  document.getElementById("syncBody").style.display = "none";
+  songFileName = "";
+  if (recMode){ recMode = false; recTaps = []; }
+  beatMap = null; mapOn = false; updateMapUI();
+  document.getElementById("songStat").textContent = "まだ読み込んでいません";
+  document.getElementById("songInput").value = "";
+}
+
+/* ---------- 操作 ---------- */
+document.getElementById("chkSyncMode").onchange = () => { if (playing) stop(); applySyncMode(); };
+document.getElementById("btnPickSong").onclick = () => document.getElementById("songInput").click();
+document.getElementById("songInput").onchange = e => {
+  const f = e.target.files[0];
+  if (f) loadSong(f);
+};
+document.getElementById("btnClearSong").onclick = clearSong;
+
+document.getElementById("wave").addEventListener("click", e => {
+  if (!songBuf) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  setCursor((e.clientX - r.left) / r.width * songBuf.duration);
+});
+document.getElementById("zoom").addEventListener("click", e => {
+  if (!songBuf) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  setCursor(cursor + ((e.clientX - r.left) / r.width - 0.5) * ZOOM_SPAN);
+});
+document.getElementById("btnPrev").onclick = () => previewOn ? previewStop() : previewPlay();
+document.querySelectorAll("[data-cur]").forEach(b => {
+  b.onclick = () => setCursor(cursor + parseFloat(b.dataset.cur));
+});
+document.getElementById("btnSetBlock").onclick = () => {
+  const sel = document.getElementById("selBlockSet");
+  const bi = +sel.value;
+  if (!S.blocks[bi]) return;
+  S.blocks[bi].start = Math.max(0, cursor);
+  renderBlocks(); syncRedraw();
+};
+document.getElementById("offNum").oninput = e => {
+  const v = parseFloat(e.target.value);
+  if (!isNaN(v)){
+    songOffset = Math.max(0, songBuf ? Math.min(songBuf.duration, v) : v);
+    syncRedraw();
+  }
+};
+document.querySelectorAll("[data-off]").forEach(b => {
+  b.onclick = () => setSongOffset(songOffset + parseFloat(b.dataset.off));
+});
+document.querySelectorAll("[data-bpm]").forEach(b => {
+  b.onclick = () => setBpm(S.bpm + parseFloat(b.dataset.bpm));
+});
+document.getElementById("btnHere").onclick = () => {
+  if (!songBuf) return;
+  setSongOffset(cursor);
+};
+document.getElementById("btnTap").onclick = () => {
+  const now = performance.now();
+  if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2500) tapTimes = [];
+  tapTimes.push(now);
+  if (tapTimes.length > 9) tapTimes.shift();
+  const info = document.getElementById("tapInfo");
+  if (tapTimes.length >= 2){
+    const bpm = 60000 * (tapTimes.length - 1) / (tapTimes[tapTimes.length - 1] - tapTimes[0]);
+    if (bpm >= 20 && bpm <= 400) setBpm(bpm);
+    info.textContent = tapTimes.length + "回：" + document.getElementById("bpmVal").textContent + " BPM";
+  } else {
+    info.textContent = "もう一度…";
+  }
+};
+document.getElementById("songVolRange").oninput = e => {
+  songVol = (+e.target.value) / 100;
+  document.getElementById("songVolVal").textContent = e.target.value + "%";
+  applyVols();
+};
+document.getElementById("taikoVolRange").oninput = e => {
+  taikoVol = (+e.target.value) / 100;
+  document.getElementById("taikoVolVal").textContent = e.target.value + "%";
+  applyVols();
+};
+document.getElementById("chkSongMute").onchange = e => { songMuted = e.target.checked; applyVols(); };
+document.getElementById("chkTaikoMute").onchange = e => { taikoMuted = e.target.checked; applyVols(); };
+document.getElementById("vshift").oninput = e => {
+  videoShift = (+e.target.value) / 1000;
+  document.getElementById("vshiftVal").textContent = e.target.value + " ms";
+};
+let waveTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(waveTimer);
+  waveTimer = setTimeout(syncRedraw, 150);
+});
+
+/* ============================================================
+   起動
    ============================================================ */
 function songUrl(id){
   const base = location.href.split("?")[0].split("#")[0].replace(/[^/]*$/, "");
   return base + "songs/" + encodeURIComponent(id) + ".txt";
 }
 function shareUrl(id){
-  const base = location.href.split("?")[0].split("#")[0];
-  return base + "?song=" + encodeURIComponent(id);
+  return location.href.split("?")[0].split("#")[0] + "?song=" + encodeURIComponent(id);
 }
 async function loadShared(id){
   const bar = document.getElementById("shareBar");
   try {
-    // キャッシュを避けて必ず最新を取りにいく
     const res = await fetch(songUrl(id) + "?t=" + Date.now(), {cache:"no-store"});
     if (!res.ok) throw new Error("HTTP " + res.status);
     applyText(await res.text());
@@ -1417,20 +2571,17 @@ async function loadShared(id){
     document.getElementById("chkAuto").checked = false;
   } catch (e){
     sharedMode = false;
-    document.getElementById("shareBarName").textContent = id;
     bar.style.display = "flex";
     bar.querySelector("span").textContent =
       "共有譜面「" + id + "」を読み込めませんでした（songs/" + id + ".txt が見つかりません）。";
     document.getElementById("btnAdopt").style.display = "none";
-    restore();
-    renderAll();
+    restore(); renderAll();
   }
 }
 document.getElementById("btnAdopt").onclick = () => {
   sharedMode = false;
   document.getElementById("chkAuto").checked = true;
-  lastSaved = "";
-  saveNow();
+  lastSaved = ""; saveNow();
   document.getElementById("shareBar").style.display = "none";
   history.replaceState(null, "", location.pathname);
 };
@@ -1447,18 +2598,20 @@ document.getElementById("btnShareFile").onclick = () => {
 document.getElementById("btnShareUrl").onclick = async () => {
   const id = (document.getElementById("shareId").value || "song1").trim();
   const u = shareUrl(id);
-  try { await navigator.clipboard.writeText(u); document.getElementById("shareHint").textContent = "コピーしました：" + u; }
+  try { await navigator.clipboard.writeText(u);
+        document.getElementById("shareHint").textContent = "コピーしました：" + u; }
   catch (e){ document.getElementById("shareHint").textContent = u; }
 };
 
-/* ============================================================
-   起動
-   ============================================================ */
 bootstrap();
 if (SHARED){ loadShared(SHARED); }
 else if (!restore()) { /* 保存が無ければ初期の例題のまま */ }
 setBpm(S.bpm);
 renderAll();
+applySyncMode();
+applyVols();
+updateMapUI();
+updateTransport();
 lastSaved = serialize();
 fitTop();
 window.addEventListener("load", fitTop);
